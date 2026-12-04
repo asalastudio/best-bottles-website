@@ -334,6 +334,10 @@ export function variantTitle(title: string, option: string | null): string {
 
 export const SHIPS_IN_COPY = "ships in 1–3 business days";
 
+/**
+ * The availability line by the title. The case count is not part of it, and the product page shows the line
+ * only when the item cannot ship as usual (Best Bottles, 2026-12-01): an in-stock bottle needs no line.
+ */
 export function statusLine(variant: ProductVariant | null | undefined): { inStock: boolean; text: string } {
     const status = clean(variant?.stockStatus);
     const inStock = status === "In Stock" || status === "Available to order";
@@ -342,7 +346,6 @@ export function statusLine(variant: ProductVariant | null | undefined): { inStoc
     else if (inStock) parts.push("In stock", SHIPS_IN_COPY);
     else if (isSoldOutStockStatus(status)) parts.push("Out of stock");
     else parts.push(status);
-    if (variant?.caseQuantity && variant.caseQuantity > 1) parts.push(`${variant.caseQuantity.toLocaleString("en-US")} per case`);
     return { inStock, text: parts.join(" · ") };
 }
 

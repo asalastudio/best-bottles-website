@@ -17,14 +17,6 @@
 /* Intro + table-of-contents bar */
 .intro .inner { padding-top: 64px; padding-bottom: 56px; }
 .introCopy { text-align: center; margin-bottom: 36px; }
-.eyebrow {
-    margin: 0 0 14px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: .24em;
-    text-transform: uppercase;
-    color: #9a7a48;
-}
 .headline {
     margin: 0;
     font-family: var(--font-brand);
@@ -58,14 +50,15 @@
 }
 .tab[aria-current="true"] { background: #1c1c1e; color: #fff; }
 .tab:not([aria-current="true"]):hover { background: #ebe6de; }
-.tabTitle {
+/* Both lines of a way carry the same weight (Best Bottles, 2026-12-01). */
+.tabTitle,
+.tabSub {
     font-size: 15px;
     font-weight: 600;
     letter-spacing: .14em;
     text-transform: uppercase;
-    white-space: pre;
 }
-.tabSub { font-size: 13px; opacity: .75; }
+.tabTitle { white-space: pre; }
 
 /* The three sections */
 .block {
@@ -99,6 +92,7 @@
     line-height: 1.2;
     text-transform: uppercase;
 }
+.blockIntro { margin: 10px 0 0; max-width: 60ch; font-size: 15px; line-height: 1.5; color: #4d5767; }
 .viewAll { font-size: 14px; color: #1c1c1e; white-space: nowrap; text-underline-offset: 4px; }
 .viewAll:hover { text-decoration: underline; }
 
@@ -188,8 +182,8 @@
     .familyRail { grid-auto-columns: calc((100% - 40px) / 3); }
 }
 @media (max-width: 900px) {
-    .tabSub { display: none; }
-    .tabTitle { font-size: 12px; white-space: normal; }
+    .tabTitle, .tabSub { font-size: 12px; }
+    .tabTitle { white-space: normal; }
     .tab { padding: 16px 14px; justify-content: center; }
     .collectionGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -205,7 +199,8 @@
     .tabs li { border-right: 0; border-bottom: 1px solid #1c1c1e; }
     .tabs li:last-child { border-bottom: 0; }
     .tab { justify-content: flex-start; padding: 14px 16px; }
-    .tabTitle { white-space: pre; font-size: 13px; }
+    .tabTitle, .tabSub { font-size: 13px; }
+    .tabTitle { white-space: pre; }
     .blockHeading { align-items: flex-start; flex-direction: column; gap: 10px; margin-bottom: 18px; }
     .blockTitle { font-size: 22px; }
     .familyRail { grid-auto-columns: calc((100% - 14px) / 2); column-gap: 14px; }

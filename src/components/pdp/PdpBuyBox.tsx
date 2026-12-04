@@ -35,19 +35,18 @@ export type PdpBuyBoxProps = {
     onRoller: (id: RollerOption["id"]) => void;
     tiers: DisplayVolumeTier[];
     qty: number;
-    onQty: (qty: number, source: "stepper" | "input" | "tier" | "case") => void;
+    onQty: (qty: number, source: "stepper" | "input" | "tier") => void;
     unitPrice: number | null;
     lineTotal: number | null;
     addState: AddState;
     onAdd: () => void;
     addedQty: number | null;
-    caseQuantity: number | null;
     formatPrice: (usd: number) => string;
 };
 
 export default function PdpBuyBox({
     swatchStyle, selectionName, rollers, activeRoller, rollerImages, onRoller,
-    tiers, qty, onQty, unitPrice, lineTotal, addState, onAdd, addedQty, caseQuantity, formatPrice,
+    tiers, qty, onQty, unitPrice, lineTotal, addState, onAdd, addedQty, formatPrice,
 }: PdpBuyBoxProps) {
     const { openPanel } = useGrace();
     const baseId = useId();
@@ -99,10 +98,6 @@ export default function PdpBuyBox({
     const pickPack = (index: number) => {
         setPackIndex(index);
         commitPacks(1, "tier", tiers[index]?.minQty ?? 1);
-    };
-    const commitCase = (total: number) => {
-        const clamped = Math.min(Math.max(1, Math.round(total)), CATALOG_QUANTITY_MAX);
-        onQty(clamped, "case");
     };
 
     const openMenu = () => {
@@ -245,22 +240,6 @@ export default function PdpBuyBox({
             <button type="button" className={styles.addButton} disabled={disabled} onClick={onAdd} data-testid="pdp-add">
                 {addLabel}
             </button>
-
-            <div className={styles.buyFoot}>
-                <button
-                    type="button"
-                    className={styles.caseLink}
-                    disabled={!caseQuantity || caseQuantity <= 1}
-                    onClick={() => caseQuantity && commitCase(qty <= 1 ? caseQuantity : qty + caseQuantity)}
-                    data-testid="pdp-add-case"
-                >
-                    {caseQuantity && caseQuantity > 1 ? `+ Add a case (${caseQuantity.toLocaleString("en-US")})` : "Case quantity on request"}
-                </button>
-                <span className={styles.buyFootNote}>
-                    <span className={styles.buyFootNoteDesktop}>1–11 rate billed online; 12+ confirmed on a quote</span>
-                    <span className={styles.buyFootNoteMobile}>12+ rates confirmed on a quote</span>
-                </span>
-            </div>
 
             {/* Grace's place on product pages (2026-11-04): a quiet line under the buy box, clear of the swatches,
                 in place of the floating bubble. */}

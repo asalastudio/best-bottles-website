@@ -21,7 +21,7 @@ describe("product-page roller insert choice", () => {
             activeRoller: "metal",
             rollerImages: { metal: "https://example.test/metal-insert.png", plastic: "https://example.test/plastic-insert.png" },
             onRoller, tiers: [{ minQty: 1, maxQty: 11, unitPrice: 1.5, packPrice: 1.5, savePct: 0, saveEach: 0, appliesAtCheckout: true }], qty: 1, onQty: vi.fn(), unitPrice: 1.5,
-            lineTotal: 1.5, addState: "add", onAdd: vi.fn(), addedQty: null, caseQuantity: null,
+            lineTotal: 1.5, addState: "add", onAdd: vi.fn(), addedQty: null,
             formatPrice: (value: number) => `$${value.toFixed(2)}`,
         })); });
         const images = [...host.querySelectorAll<HTMLImageElement>("[data-testid='pdp-roller-toggle'] img")];

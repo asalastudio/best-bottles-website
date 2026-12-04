@@ -72,7 +72,7 @@ export function productCopyFor(variant: { websiteSku?: string | null; graceSku?:
             "Bottle size: 0.08 oz. Fill it with a pipette or a small funnel."];
         return { title, option, variantTitle: `${title} - ${option}`, sentences,
             bullets: [["Included", `Short ${shortAmber.toLowerCase()} screw cap`], ["Fits", "13-425 neck"],
-                ["Glass", "Amber; reduces the light that reaches the contents"]],
+                ["Glass", "Amber; filters the light that reaches the contents"]],
             care: "", itemType: "Vial · 13-425 neck", metaDescription: sentences.join(" "),
             altText: `2 ml amber glass vial with short ${shortAmber.toLowerCase()} screw cap` };
     }

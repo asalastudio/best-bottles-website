@@ -61,10 +61,10 @@ export default function ShopThreeWays({ data, familyCounts }: Props) {
 
     const build = data?.buildYourBottle;
     const buildHref = build?.destination === "/collections" ? "/collections" : "/matrix";
-    const ways: Record<ShopSection, { title: string; sub: string }> = {
-        families: { title: t("shopTabFamilies"), sub: t("shopTabFamiliesSub") },
-        collections: { title: t("shopTabCollections"), sub: t("shopTabCollectionsSub") },
-        build: { title: t("shopTabBuild"), sub: t("shopTabBuildSub") },
+    const ways: Record<ShopSection, { title: string; sub: string; intro: string }> = {
+        families: { title: t("shopTabFamilies"), sub: t("shopTabFamiliesSub"), intro: t("shopFamiliesIntro") },
+        collections: { title: t("shopTabCollections"), sub: t("shopTabCollectionsSub"), intro: t("shopCollectionsIntro") },
+        build: { title: t("shopTabBuild"), sub: t("shopTabBuildSub"), intro: t("shopBuildIntro") },
     };
     const number = (section: ShopSection) => String(SECTIONS.indexOf(section) + 1).padStart(2, "0");
 
@@ -73,7 +73,6 @@ export default function ShopThreeWays({ data, familyCounts }: Props) {
             <section className={styles.intro} aria-labelledby="shop-three-ways-heading">
                 <div className={styles.inner}>
                     <div className={styles.introCopy}>
-                        <p className={styles.eyebrow}>{t("shopEyebrow")}</p>
                         <h2 id="shop-three-ways-heading" className={styles.headline}>{t("shopHeadline")}</h2>
                     </div>
                     <nav aria-label={t("shopTabsLabel")}>
@@ -98,14 +97,14 @@ export default function ShopThreeWays({ data, familyCounts }: Props) {
 
             <section id={shopSectionId("families")} className={styles.block} aria-labelledby="shop-families-heading">
                 <div className={styles.inner}>
-                    <SectionHeading number={number("families")} way={ways.families.title} id="shop-families-heading" title={t("bottleFamilies")} href="/bottle-families" linkLabel={t("shopViewAllFamilies")} />
+                    <SectionHeading number={number("families")} way={ways.families.title} intro={ways.families.intro} id="shop-families-heading" title={t("bottleFamilies")} href="/bottle-families" linkLabel={t("shopViewAllFamilies")} />
                     <FamiliesRail cards={data?.useEditorialArtwork ? data.designFamilyCards : undefined} familyCounts={familyCounts} />
                 </div>
             </section>
 
             <section id={shopSectionId("collections")} className={styles.block} aria-labelledby="shop-collections-heading">
                 <div className={styles.inner}>
-                    <SectionHeading number={number("collections")} way={ways.collections.title} id="shop-collections-heading" title={t("collections")} href="/collections" linkLabel={t("shopViewAllCollections")} />
+                    <SectionHeading number={number("collections")} way={ways.collections.title} intro={ways.collections.intro} id="shop-collections-heading" title={t("collections")} href="/collections" linkLabel={t("shopViewAllCollections")} />
                     <div className={styles.collectionGrid}>
                         {featuredCollectionCards(data?.collectionCards).map((c) => {
                             const title = localizeCollectionName(locale, c.key, c.title);
@@ -124,7 +123,7 @@ export default function ShopThreeWays({ data, familyCounts }: Props) {
                 build-your-bottle anchor and the heading this section is labelled by. */}
             <section id={shopSectionId("build")} className={`${styles.block} ${styles.lastBlock}`} aria-labelledby="build-steps-heading">
                 <div className={styles.inner}>
-                    <SectionHeading number={number("build")} way={ways.build.title} href={buildHref} linkLabel={t("shopOpenBuilder")} />
+                    <SectionHeading number={number("build")} way={ways.build.title} intro={ways.build.intro} href={buildHref} linkLabel={t("shopOpenBuilder")} />
                     <BuildYourBottleSteps build={build} />
                 </div>
             </section>
@@ -132,12 +131,14 @@ export default function ShopThreeWays({ data, familyCounts }: Props) {
     );
 }
 
-function SectionHeading({ number, way, id, title, href, linkLabel }: { number: string; way: string; id?: string; title?: string; href: string; linkLabel: string }) {
+function SectionHeading({ number, way, intro, id, title, href, linkLabel }: { number: string; way: string; intro: string; id?: string; title?: string; href: string; linkLabel: string }) {
     return (
         <div className={styles.blockHeading}>
             <div>
                 <p className={styles.blockEyebrow}>{number} · {way}</p>
                 {title && <h3 id={id} className={styles.blockTitle}>{title}</h3>}
+                {/* One line on what this way of shopping is (Best Bottles, 2026-12-01). */}
+                <p className={styles.blockIntro}>{intro}</p>
             </div>
             <LocaleLink href={href} className={styles.viewAll}>{linkLabel}<span aria-hidden="true"> →</span></LocaleLink>
         </div>

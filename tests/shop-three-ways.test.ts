@@ -8,13 +8,17 @@ const render = (props: Parameters<typeof ShopThreeWays>[0]) => renderToStaticMar
 describe("homepage Shop three ways", () => {
     it("opens with the heading and a three-way bar that links down to its sections", () => {
         const html = render({ data: null });
-        expect(html).toContain("Shop three ways");
-        expect(html).toContain("Where would you like to start?");
+        expect(html).toContain("Three Ways to Select Your Bottle");
+        expect(html).not.toContain("Shop three ways");
+        expect(html).not.toContain("Where would you like to start?");
         expect(html).toContain('<nav aria-label="Ways to shop">');
         expect([...html.matchAll(/href="#(shop-\w+)"/g)].map((m) => m[1])).toEqual(["shop-families", "shop-collections", "shop-build"]);
-        expect(html).toContain("01  Find your bottle");
-        expect(html).toContain("02  Explore collections");
-        expect(html).toContain("03  Build your bottle");
+        expect(html).toContain("01  Find Your Bottle");
+        expect(html).toContain("By Shape and Size");
+        expect(html).toContain("02  Explore Collections");
+        expect(html).toContain("By Applicator");
+        expect(html).toContain("03  Build Your Bottle");
+        expect(html).toContain("Bottle + Fitment + Cap");
         expect(html).toContain('aria-current="true"');
         expect(html).not.toContain('role="tab"');
     });
@@ -25,10 +29,13 @@ describe("homepage Shop three ways", () => {
         expect(at("shop-families")).toBeGreaterThan(-1);
         expect(at("shop-families")).toBeLessThan(at("shop-collections"));
         expect(at("shop-collections")).toBeLessThan(at("shop-build"));
-        expect(html).toContain("01 · Find your bottle");
+        expect(html).toContain("01 · Find Your Bottle");
         expect(html).toContain("Bottle Families");
-        expect(html).toContain("02 · Explore collections");
-        expect(html).toContain("03 · Build your bottle");
+        expect(html).toContain("Choose from a variety of bottle designs and shapes.");
+        expect(html).toContain("02 · Explore Collections");
+        expect(html).toContain("Select bottles based on applicator types such as roller balls, sprayers and droppers.");
+        expect(html).toContain("03 · Build Your Bottle");
+        expect(html).toContain("A fun way to explore the options available by choosing bottle + applicator + cap.");
         expect(html).toContain('id="build-your-bottle"');
     });
 
