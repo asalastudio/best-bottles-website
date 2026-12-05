@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 /** The page's side of the contract: it keeps the total piece count and prices it at the active break. */
-function Harness({ onQty, caseQuantity }: { onQty: PdpBuyBoxProps["onQty"]; caseQuantity: number | null }) {
+function Harness({ onQty }: { onQty: PdpBuyBoxProps["onQty"] }) {
     const [qty, setQty] = useState(1);
     const rate = [...tiers].reverse().find((tier) => qty >= tier.minQty)?.unitPrice ?? 0.6;
     return createElement(PdpBuyBox, {
@@ -45,16 +45,16 @@ function Harness({ onQty, caseQuantity }: { onQty: PdpBuyBoxProps["onQty"]; case
         tiers, qty,
         onQty: (next, source) => { onQty(next, source); setQty(next); },
         unitPrice: rate, lineTotal: rate * qty,
-        addState: "add", onAdd: vi.fn(), addedQty: null, caseQuantity, formatPrice,
+        addState: "add", onAdd: vi.fn(), addedQty: null, formatPrice,
     });
 }
 
-function render(caseQuantity: number | null = 845) {
+function render() {
     const onQty = vi.fn();
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    act(() => root!.render(createElement(Harness, { onQty, caseQuantity })));
+    act(() => root!.render(createElement(Harness, { onQty })));
     return onQty;
 }
 
@@ -104,24 +104,9 @@ describe("product-page Set of × quantity (legacy format, 20 Nov 2026)", () => {
         expect($("pdp-add").textContent).toBe("Add to cart · $2,021.76");
     });
 
-    it("the case link sets a total that is not a pack: Set of 1 × 845", () => {
-        const onQty = render(845);
-        click($("pdp-pack-toggle"));
-        click(options()[2]);
-        click($("pdp-add-case"));
-        // From one set of 144, a case adds 845 more pieces.
-        expect(onQty).toHaveBeenLastCalledWith(989, "case");
-        expect($("pdp-pack-toggle").textContent).toContain("Set of 1");
-        expect(qtyInput().value).toBe("989");
-        expect($("pdp-total-qty").textContent).toBe("Total quantity: 989 pcs");
-    });
-
-    it("the case link from one piece reads back as Set of 1 with qty 845", () => {
-        const onQty = render(845);
-        click($("pdp-add-case"));
-        expect(onQty).toHaveBeenLastCalledWith(845, "case");
-        expect($("pdp-pack-toggle").textContent).toContain("Set of 1");
-        expect(qtyInput().value).toBe("845");
-        expect($("pdp-total-qty").textContent).toBe("Total quantity: 845 pcs");
+    it("shows no case link and no rate note under Add to Cart (Best Bottles, 2026-12-01)", () => {
+        render();
+        expect(host!.querySelector('[data-testid="pdp-add-case"]')).toBeNull();
+        expect(host!.textContent).not.toMatch(/Add a case|per case|rate billed online|confirmed on a quote/i);
     });
 });

@@ -485,11 +485,17 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                             <button
                                 type="button"
                                 onClick={() => openGrace()}
-                                aria-label={t("askGrace")}
-                                className="flex items-center gap-2 p-2 text-obsidian hover:text-muted-gold transition-colors"
+                                className="flex shrink-0 items-center p-2 text-left text-obsidian transition-colors hover:text-muted-gold"
                             >
-                                <GraceMark size={19} />
-                                <span className="hidden xl:inline text-[13px]">{t("askGrace")}</span>
+                                {/* A box, so it reads as the place to get help (Best Bottles, 2026-09-17). It is drawn on this span
+                                    because header buttons have their padding and border reset. The search field shares this side
+                                    of the header and leaves no room for the home page's two-line label, so the box holds the
+                                    short one; its title and screen-reader name say what Grace is. */}
+                                <span className="flex items-center gap-2 xl:rounded xl:border xl:border-[#cbbda6] xl:bg-white xl:px-2 xl:py-1.5" title={t("graceHint")}>
+                                    <GraceMark size={19} />
+                                    <span className="sr-only">{t("askGraceAssistant")}</span>
+                                    <span className="hidden whitespace-nowrap text-[13px] xl:inline" aria-hidden="true">{t("askGrace")}</span>
+                                </span>
                             </button>
 
                             <LocaleLink href="/sign-in" aria-label="Account" className="flex items-center p-2 hover:text-muted-gold transition-colors">

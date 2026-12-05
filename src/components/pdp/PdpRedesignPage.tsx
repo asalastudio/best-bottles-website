@@ -527,10 +527,13 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
                                     </span>
                                 ) : null}
                             </h1>
-                            <span className={styles.status} data-testid="pdp-status">
-                                <span className={styles.statusDot} data-out={status.inStock ? "false" : "true"} aria-hidden />
-                                {status.text}
-                            </span>
+                            {/* Shown only when the bottle cannot ship as usual (Best Bottles, 2026-12-01). */}
+                            {!status.inStock && (
+                                <span className={styles.status} data-testid="pdp-status">
+                                    <span className={styles.statusDot} data-out="true" aria-hidden />
+                                    {status.text}
+                                </span>
+                            )}
                         </div>
 
                         {showingBlackDropper && <p>Shiny Black with white bulb is a draft finish. Select a listed finish to order.</p>}
@@ -549,7 +552,6 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
                             addState={addState}
                             onAdd={onAdd}
                             addedQty={addedQty}
-                            caseQuantity={selected?.caseQuantity ?? null}
                             formatPrice={formatPrice}
                         />
 
