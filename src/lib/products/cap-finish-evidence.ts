@@ -19,11 +19,25 @@ const VERIFIED_VIAL_CAPS: Readonly<Record<string, { glass: string; finish: strin
     GBVGreen2o4WhtCapSht: { glass: "green", finish: "White" },
 };
 
-type CapEvidence = { websiteSku?: string | null; color?: string | null; capColor?: string | null };
+// The 2 ml clear vial is sold with the short ribbed 8-425 cap ("Vial design 2 ml clear glass vial with short
+// black cap", legacy page; builder checklist 4c, 2026-10-01). Its imported capStyle says "Tall".
+const VERIFIED_CAP_STYLES: Readonly<Record<string, string>> = {
+    GBVialClr2mlBlackCap: "Short",
+    GBVialClr2mlWhtCap: "Short",
+};
+
+type CapEvidence = { websiteSku?: string | null; color?: string | null; capColor?: string | null; capStyle?: string | null };
+
+/** The cap length a verified SKU is really sold with, when the import says otherwise. */
+function withVerifiedCapStyle<T extends CapEvidence>(variant: T): T {
+    const style = VERIFIED_CAP_STYLES[variant.websiteSku ?? ""];
+    return style && variant.capStyle?.trim().toLowerCase() === "tall" ? { ...variant, capStyle: style } : variant;
+}
 
 /** Some imports repeat the bottle's glass color in capColor. Only replace that
  * value when the exact website SKU supplies a known component finish. */
-export function normalizeImportedCapColor<T extends CapEvidence>(variant: T): T {
+export function normalizeImportedCapColor<T extends CapEvidence>(imported: T): T {
+    const variant = withVerifiedCapStyle(imported);
     const rectangleGlass = rectangleApplicatorGlass(variant.websiteSku);
     if (rectangleGlass) return { ...variant, capColor: rectangleGlass };
     const glass = variant.color?.trim().toLowerCase();

@@ -76,7 +76,8 @@ function componentFromSku(sku: string, neck: string | null): string | undefined 
                 sku.match(/Spry(\w+)$/)?.[1])?.replace(/^/, "Spry17-415");
         case "8-425":
             if ((m = sku.match(/Amb2(Black|Wht)Cap$/))) return m[1] === "Black" ? "8-425CpShortBlack" : "8-425CpShortWhite";
-            if ((m = sku.match(/Clr2ml(Black|Wht)Cap$/))) return m[1] === "Black" ? "CP8-425TallBlack" : "CP8-425TallWhite";
+            // The 2 ml clear vial takes the same short ribbed cap as the amber one (builder checklist 4c, 2026-10-01).
+            if ((m = sku.match(/Clr2ml(Black|Wht)Cap$/))) return m[1] === "Black" ? "8-425CpShortBlack" : "8-425CpShortWhite";
             return undefined;
         case "8mm":
             if (/KeyGld$/.test(sku)) return "CP8-425GlChainShortShnGlCap";
