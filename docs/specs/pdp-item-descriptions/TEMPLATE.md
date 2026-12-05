@@ -12,9 +12,9 @@ Status: **locked** · 2026-09-26. Best Bottles approved this format. **Amended 2
   - **Roll-ons:** "The roll-on ball is not sufficient to prevent leakage. The cap should be tightened securely on the bottle to prevent leakage."
   - **Pour bottles:** "The cap should be tightly closed to seal the mouth and prevent leakage."
 - **Included, roll-ons:** ends "generally packed unattached to the bottle".
-- **Fits:** pour bottles carry no Fits bullet. The neck stays in the item-type line and the Tech sheet.
+- **Fits:** pour bottles carry no Fits bullet. The neck stays in the item-type line and the Tech sheet. On every other bottle the bullet is the neck only, "13-415 neck": it no longer lists the other caps, rollers and sprayers sold for the bottle. Best Bottles' list of 2026-09-21 asked that a bottle sold as a set should not lead a customer to swap parts, because a lined cap on a roll-on bottle leaks. Parts keep their Fits bullet, which says which bottles they fit. This supersedes the "also takes the … sold for this bottle" form in sections 3 to 6 below.
 - **Amber glass:** "Amber; filters the light that reaches the oil" (or "the contents"). "Filters" replaces "reduces".
-- **Not changed, to confirm with Best Bottles:** the Fits bullet on other bottle types, "packed unattached" on sprayers, pumps, droppers and reducers, the Care notes of bulb sprayers and atomizers, and the copy for parts and packaging.
+- **Not changed, to confirm with Best Bottles:** "packed unattached" on sprayers, pumps, droppers and reducers, the Care notes of bulb sprayers and atomizers, and the copy for parts and packaging.
 
 **Amendments, 2026-09-29 (Best Bottles' answers).**
 - **Nothing ships fitted.** Rollers, sprayers, pumps, reducers and droppers ship unattached. The Included bullet ends "packed unattached", never "fitted".

@@ -507,3 +507,15 @@
 .familySheetFoot .familySheetBuild{color:#637588;text-transform:none;letter-spacing:.02em;font-family:var(--font-brand);font-size:15px;text-decoration:none}
 @keyframes familySheetIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.familySheet{animation:none}}
+
+/* Grace in the header is a labelled box, so it reads as the place to get help (Best Bottles, 2026-09-17).
+   Phones keep the mark beside the menu button; narrower desktops keep the short label inside the box. */
+@media(min-width:641px){
+.grace{display:inline-flex;align-items:center;gap:9px;padding:6px 12px;border:1px solid #cbbda6;border-radius:4px;background:#fff;text-align:left;line-height:1.2;transition:border-color .2s}
+.grace:hover{border-color:#75613c}
+.graceText{display:none;flex-direction:column;gap:2px}
+.graceRole{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+.graceHint{font-size:12px;color:#4d5767}
+.graceShort{font-size:13px}
+}
+@media(min-width:1200px){.graceText{display:flex}.graceShort{display:none}}

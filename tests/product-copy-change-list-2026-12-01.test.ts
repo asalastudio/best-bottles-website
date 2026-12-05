@@ -39,7 +39,11 @@ describe("product copy, Best Bottles change list of 2026-12-01", () => {
             "The steel ball lays the oil on in a thin, even line.",
         ]);
         expect(bullet("GBCylBlu5MtlRollBlkDot", "Included")).toBe("Steel roller ball and black dotted cap, generally packed unattached to the bottle");
-        expect(bullet("GBCylBlu5MtlRollBlkDot", "Fits")).toContain("13-415 neck");
+        // The neck only: a bottle sold as a set does not point to other caps or sprayers (Best Bottles, 2026-09-21).
+        expect(bullet("GBCylBlu5MtlRollBlkDot", "Fits")).toBe("13-415 neck");
+        expect(bullet("GBDiva30SpryShnSl", "Fits")).toBe("18-415 neck");
+        // A part still says which bottles it fits.
+        expect(bullet("CP13-415SpryBlkMt", "Fits")).toMatch(/^13-415 neck; /);
         expect(roll.care).toBe("The roll-on ball is not sufficient to prevent leakage. The cap should be tightened securely on the bottle to prevent leakage.");
     });
 

@@ -99,20 +99,6 @@ CARE = {
     "ATOMIZER": "Carry it capped and upright.",
 }
 
-# Words for the Fits bullet: full names first, short names when the bullet would pass 110 characters.
-FIT_WORDS = {
-    "Steel roller ball": ("steel roller ball", "steel roller"),
-    "Plastic roller ball": ("plastic roller ball", "plastic roller"),
-    "Fine-mist sprayer": ("fine-mist sprayer", "sprayer"),
-    "Lotion pump": ("lotion pump", "lotion pump"),
-    "Treatment pump": ("treatment pump", "treatment pump"),
-    "Vintage-style bulb sprayer": ("bulb sprayer", "bulb sprayer"),
-    "Vintage-style bulb sprayer with tassel": ("bulb sprayer", "bulb sprayer"),
-    "Dropper": ("dropper", "dropper"),
-    "Orifice reducer with cap": ("reducer", "reducer"),
-    "Screw cap": ("caps", "caps"),
-}
-
 # --------------------------------------------------------------------------- lint lists
 
 BEVERAGE = ["alcohol", "alcoholic", "whisky", "whiskey", "bourbon", "scotch", "beer", "wine", "champagne", "vodka", "gin",
@@ -600,32 +586,10 @@ def fits_of(item: fg.Item, body: fg.Body, mode: str) -> str:
         return ""
     if item.status == "exception":
         return f"{neck} neck; the top and base are fixed, so it does not take other {neck} parts"
-    own_bulb = item.fitment.startswith("Vintage-style")
-    others, seen = [], set()
-    for other in body.items:
-        if other.glass != item.glass or other.fitment == item.fitment or other.fitment not in FIT_WORDS:
-            continue
-        if own_bulb and other.fitment.startswith("Vintage-style"):
-            continue
-        key = FIT_WORDS[other.fitment][0]
-        if key not in seen:
-            seen.add(key)
-            others.append(other.fitment)
-    others.sort(key=lambda f: fg.FIT_INDEX.get(f, 99))
-    if not others:
-        return f"{neck} neck"
-    for short in (False, True):
-        words = [FIT_WORDS[f][1 if short else 0] for f in others]
-        words = list(dict.fromkeys(words))
-        steel, plastic = ("steel roller", "plastic roller") if short else ("steel roller ball", "plastic roller ball")
-        if steel in words and plastic in words:
-            i = words.index(steel)
-            words = [w for w in words if w not in (steel, plastic)]
-            words.insert(i, "steel and plastic rollers" if short else "steel and plastic roller balls")
-        text = f"{neck} neck; takes the {join(words)} sold for this bottle"
-        if len("Fits: " + text) <= BULLET_MAX:
-            return text
-    return f"{neck} neck; other parts sold for this bottle are listed below"
+    # The neck only. A bottle is sold as a set, so its page does not point to the other caps, rollers or sprayers
+    # made for that neck: customers who swap them get leaks, such as a lined cap on a roll-on bottle
+    # (Best Bottles, 2026-09-21). Other parts are chosen in Build Your Bottle or bought as components.
+    return f"{neck} neck"
 
 
 def glass_of(item: fg.Item, body: fg.Body, row: dict, mode: str) -> tuple[str, str]:

@@ -29,9 +29,11 @@ type Props = {
     data: HomepageData | null;
     /** Glass-bottle groups per family (live Convex data); counts are hidden when absent. */
     familyCounts?: Record<string, number> | null;
+    /** Capacities per family in ml, ascending (live Convex data); the range line is hidden when absent. */
+    familySizes?: Record<string, number[]> | null;
 };
 
-export default function ShopThreeWays({ data, familyCounts }: Props) {
+export default function ShopThreeWays({ data, familyCounts, familySizes }: Props) {
     const t = useCopy("home");
     const locale = useAppLocale();
     const [current, setCurrent] = useState<ShopSection>("families");
@@ -98,7 +100,7 @@ export default function ShopThreeWays({ data, familyCounts }: Props) {
             <section id={shopSectionId("families")} className={styles.block} aria-labelledby="shop-families-heading">
                 <div className={styles.inner}>
                     <SectionHeading number={number("families")} way={ways.families.title} intro={ways.families.intro} id="shop-families-heading" title={t("bottleFamilies")} href="/bottle-families" linkLabel={t("shopViewAllFamilies")} />
-                    <FamiliesRail cards={data?.useEditorialArtwork ? data.designFamilyCards : undefined} familyCounts={familyCounts} />
+                    <FamiliesRail cards={data?.useEditorialArtwork ? data.designFamilyCards : undefined} familyCounts={familyCounts} familySizes={familySizes} />
                 </div>
             </section>
 
@@ -145,9 +147,16 @@ function SectionHeading({ number, way, intro, id, title, href, linkLabel }: { nu
     );
 }
 
-function FamiliesRail({ cards, familyCounts }: { cards?: HomepageData["designFamilyCards"]; familyCounts?: Record<string, number> | null }) {
+function FamiliesRail({ cards, familyCounts, familySizes }: { cards?: HomepageData["designFamilyCards"]; familyCounts?: Record<string, number> | null; familySizes?: Record<string, number[]> | null }) {
     const t = useCopy("home");
     const locale = useAppLocale();
+    // "5 to 100 ml", "78 and 128 ml" for two sizes, "55 ml" for one (Best Bottles, 2026-09-17).
+    const sizeRange = (sizes: number[] | undefined) => {
+        if (!sizes?.length) return null;
+        const [min, max] = [sizes[0], sizes[sizes.length - 1]];
+        if (sizes.length === 1) return t("shopFamilySize", { size: min });
+        return t(sizes.length === 2 ? "shopFamilySizePair" : "shopFamilySizeRange", { min, max });
+    };
     const rail = useRef<HTMLDivElement>(null);
     const entries = cards?.length
         ? [...cards].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).filter((c) => CATALOG_FAMILIES.includes(c.family) && c.family !== "Tulip")
@@ -184,12 +193,16 @@ function FamiliesRail({ cards, familyCounts }: { cards?: HomepageData["designFam
                     const art = familyCardSources(c.family, editorialImageUrl(c.image, 800));
                     const label = c.title ? localizeFamilyName(locale, c.title) : localizeFamilyName(locale, c.family);
                     const count = familyCounts?.[c.family];
+                    const range = sizeRange(familySizes?.[c.family]);
                     return (
                         <LocaleLink key={c.family} href={familyFinderHref(c.family)} className={`${styles.card} ${styles.familyCard}`}>
                             {/* The near-square card art suits the 1:1 frame at every width. */}
                             {art && <img className={styles.familyImage} src={art.mobile} alt={`${localizeFamilyName(locale, c.family)} bottle family`} width={800} height={800} loading="lazy" />}
                             <span className={styles.familyFooter}>
-                                <span className={styles.familyName}>{label}</span>
+                                <span className={styles.familyLabel}>
+                                    <span className={styles.familyName}>{label}</span>
+                                    {range ? <span className={styles.familyRange}>{range}</span> : null}
+                                </span>
                                 {count ? <span className={styles.familyCount}>{t("shopFamilyItems", { count })}</span> : null}
                             </span>
                         </LocaleLink>
