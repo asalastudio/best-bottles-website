@@ -121,7 +121,7 @@ export default function ShopThreeWays({ data, familyCounts, familySizes }: Props
                 </div>
             </section>
 
-            {/* Section 03 holds the four photographed steps (#261); that component carries the
+            {/* Section 03 holds the builder's five photographed choices (#261); that component carries the
                 build-your-bottle anchor and the heading this section is labelled by. */}
             <section id={shopSectionId("build")} className={`${styles.block} ${styles.lastBlock}`} aria-labelledby="build-steps-heading">
                 <div className={styles.inner}>

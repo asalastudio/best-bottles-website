@@ -1,5 +1,6 @@
 import type { CollectionCardConfig } from "@/lib/shopCollections";
 // Homepage query (singleton: uses "homepage" if present, else first homepagePage)
+// latestArticles: the three newest published articles, shown on the home cards when none are hand-picked.
 export const HOMEPAGE_QUERY = `
   *[_type == "homepagePage"][0] {
     useEditorialArtwork,
@@ -51,6 +52,14 @@ export const HOMEPAGE_QUERY = `
       title,
       image,
       order
+    },
+    "latestArticles": *[_type == "journal" && defined(slug.current) && defined(publishedAt)] | order(publishedAt desc)[0...3] {
+      _id,
+      title,
+      "slug": slug.current,
+      category,
+      excerpt,
+      image
     },
     educationPreview {
       sectionTitle,
@@ -430,6 +439,14 @@ export type HomepageData = {
         title: string;
         image?: { asset?: { _ref: string } };
         order?: number;
+    }>;
+    latestArticles?: Array<{
+        _id: string;
+        title: string;
+        slug?: string;
+        category?: string;
+        excerpt?: string;
+        image?: { asset?: { _ref: string } };
     }>;
     educationPreview?: {
         sectionTitle?: string;

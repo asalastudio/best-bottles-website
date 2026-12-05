@@ -46,7 +46,7 @@ describe("mobile homepage redesign", () => {
         expect(html).toContain('href="/bottle-families"');
         expect(html).toContain("Beautifully");
         expect(html).toContain("Contained.");
-        expect(html).toContain("Glass packaging for fragrance &amp; beauty brands.");
+        expect(html).toContain("Premium glass bottles and closures for beauty, fragrance, and wellness brands.");
         expect(html).toContain("Shop bottles");
         expect(html).toContain("Build Your Bottle");
         expect(html).not.toContain("Build Your Bottle →");

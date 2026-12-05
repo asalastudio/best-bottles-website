@@ -1,8 +1,12 @@
 import Link from "next/link";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 
 export default function NotFound() {
     return (
-        <main className="min-h-screen bg-bone flex items-center justify-center px-4">
+        <div className="bg-bone">
+        <Navbar />
+        <main className="min-h-[80vh] bg-bone flex items-center justify-center px-4 pt-32 pb-16">
             <div className="max-w-md text-center">
                 <p className="text-xs uppercase tracking-widest font-semibold text-muted-gold mb-4">404</p>
                 <h1 className="font-serif text-3xl text-obsidian mb-4">Page Not Found</h1>
@@ -25,5 +29,7 @@ export default function NotFound() {
                 </div>
             </div>
         </main>
+        <Footer />
+        </div>
     );
 }
