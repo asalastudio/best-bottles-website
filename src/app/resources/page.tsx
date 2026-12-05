@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 const RESOURCES = [
     {
         icon: BookMarked,
-        title: "Journal",
+        title: "Packaging Insights",
         description: "Expert guides on glass packaging, fragrance, and brand strategy. From bottle selection to scaling your label — insights from the Best Bottles team.",
         cta: "Read Articles",
         href: "/blog",

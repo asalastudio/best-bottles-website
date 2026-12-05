@@ -63,11 +63,11 @@
 /* The three sections */
 .block {
     position: relative;
-    scroll-margin-top: 96px;
+    scroll-margin-top: 182px;
 }
 .block .inner { padding-top: 8px; padding-bottom: 64px; }
 .lastBlock .inner { padding-bottom: 72px; }
-.anchor { position: absolute; top: 0; scroll-margin-top: 96px; }
+.anchor { position: absolute; top: 0; scroll-margin-top: 182px; }
 .blockHeading {
     display: flex;
     justify-content: space-between;
@@ -225,3 +225,6 @@
 @media (prefers-reduced-motion: reduce) {
     .card, .tab { transition: none; }
 }
+
+/* Anchor targets clear the sticky header: about 166px tall on desktop, 91px on phones. */
+@media (max-width: 640px) { .block, .anchor { scroll-margin-top: 104px; } }

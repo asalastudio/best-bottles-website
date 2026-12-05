@@ -46,15 +46,12 @@ describe("homepage Shop three ways", () => {
         expect(html).toContain('href="/collections"');
         expect(html).toContain("View all collections");
         expect(html).toContain("Open the builder");
-        expect(html.match(/href="\/matrix"/g)?.length).toBe(6);
+        expect(html.match(/href="\/matrix"/g)?.length).toBe(7);
         expect(html).toMatch(/collection-roll-on-bottles-bone-v3\.webp/);
-        // Section 03 is Jordan's four-step comp with the pencil-study tiles.
-        expect(html).toContain("Four simple steps. Endless possibilities.");
-        expect([...html.matchAll(/build-steps\/(step-\d)\.webp/g)].map((m) => m[1])).toEqual(["step-1", "step-2", "step-3", "step-4"]);
-        expect(html).toContain("Choose Your Bottle");
-        expect(html).toContain("Choose Your Applicator");
-        expect(html).toContain("Choose Your Closure");
-        expect(html).toContain("Complete Your Bottle");
+        // Section 03 shows the builder's five choices as picture tiles.
+        expect(html).toContain("Five simple choices. Endless possibilities.");
+        expect([...html.matchAll(/build-steps\/(choice-[a-z]+)\.webp/g)].map((m) => m[1])).toEqual(["choice-shape", "choice-size", "choice-glass", "choice-top", "choice-cap"]);
+        for (const label of ["Choose a Shape", "Choose a Size", "Choose Your Glass", "Choose a Top", "Choose a Cap Color"]) expect(html).toContain(label);
         expect(html).toContain("Start building");
     });
 

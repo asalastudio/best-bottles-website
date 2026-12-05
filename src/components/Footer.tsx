@@ -22,7 +22,7 @@ const FOOTER_GROUPS = [
         titleKey: "shop",
         links: [
             ["allBottles", "/catalog?category=Glass+Bottle"],
-            ["bottleFamilies", "/catalog?sort=featured"],
+            ["bottleFamilies", "/bottle-families"],
             ["cylinder", "/catalog/cylinder"],
             ["closuresApplicators", "/catalog?category=Component"],
         ],

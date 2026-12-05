@@ -118,8 +118,9 @@ export default function ShoppingHeader() {
             </div>
             <nav className={styles.nav} aria-label={t('mainNav')}>
                 <button type="button" aria-expanded={activeMega === 'families'} aria-controls="families-mega-menu" onClick={() => toggleMega('families')}>{t('bottleFamilies')} <CaretDown size={13}/></button>
+                <LocaleLink href="/catalog?category=Component" onFocus={() => setActiveMega(null)}>{t('closures')}</LocaleLink>
                 <button type="button" aria-expanded={activeMega === 'collections'} aria-controls="collections-mega-menu" onClick={() => toggleMega('collections')}>{t('collections')} <CaretDown size={13}/></button>
-                <LocaleLink href="/catalog" onFocus={() => setActiveMega(null)}>{t('fullCatalog')}</LocaleLink><LocaleLink href="/matrix" onFocus={() => setActiveMega(null)}>{t('buildYourBottle')}</LocaleLink><LocaleLink href="/blog" onFocus={() => setActiveMega(null)}>{t('journal')}</LocaleLink><LocaleLink href="/about" onFocus={() => setActiveMega(null)}>{t('about')}</LocaleLink>
+                <LocaleLink href="/catalog" onFocus={() => setActiveMega(null)}>{t('catalog')}</LocaleLink><LocaleLink href="/matrix" onFocus={() => setActiveMega(null)}>{t('buildYourBottleTitle')}</LocaleLink><LocaleLink href="/blog" onFocus={() => setActiveMega(null)}>{t('journal')}</LocaleLink><LocaleLink href="/about" onFocus={() => setActiveMega(null)}>{t('about')}</LocaleLink>
             </nav>
             {activeMega && <div className={styles.megaBackdrop} onClick={() => setActiveMega(null)} aria-hidden="true"/>}
             {activeMega === 'families' && <div className={styles.megaMenu} id="families-mega-menu">
@@ -150,8 +151,9 @@ export default function ShoppingHeader() {
                     <div className={styles.menuPrimary}>
                         <button type="button" onClick={() => setMenuView('families')}>{t('bottleFamilies')}</button>
                         <button type="button" onClick={() => setMenuView('collections')}>{t('collections')}</button>
-                        <LocaleLink href="/catalog" onClick={closeNavigation}>{t('fullCatalog')}</LocaleLink>
-                        <LocaleLink href="/matrix" onClick={closeNavigation}>{t('buildYourBottle')}</LocaleLink>
+                        <LocaleLink href="/catalog?category=Component" onClick={closeNavigation}>{t('closures')}</LocaleLink>
+                        <LocaleLink href="/catalog" onClick={closeNavigation}>{t('catalog')}</LocaleLink>
+                        <LocaleLink href="/matrix" onClick={closeNavigation}>{t('buildYourBottleTitle')}</LocaleLink>
                     </div>
                     <div className={styles.menuSecondary}>
                         <LocaleLink href="/blog" onClick={closeNavigation}>{t('journal')}</LocaleLink>

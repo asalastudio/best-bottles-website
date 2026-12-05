@@ -674,8 +674,8 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                                     <button type="button" onClick={() => setMobileView("families")}>{t("bottleFamilies")}</button>
                                     <button type="button" onClick={() => setMobileView("collections")}>{t("collections")}</button>
                                     <button type="button" onClick={() => setMobileView("closures")}>{navLabel("Closures")}</button>
-                                    <LocaleLink href="/catalog" onClick={closeMobileMenu}>{t("fullCatalog")}</LocaleLink>
-                                    <LocaleLink href="/matrix" onClick={closeMobileMenu}>{t("buildYourBottle")}</LocaleLink>
+                                    <LocaleLink href="/catalog" onClick={closeMobileMenu}>{t("catalog")}</LocaleLink>
+                                    <LocaleLink href="/matrix" onClick={closeMobileMenu}>{t("buildYourBottleTitle")}</LocaleLink>
                                 </div>
                                 <div className={menuStyles.menuSecondary}>
                                     <LocaleLink href="/blog" onClick={closeMobileMenu}>{t("journal")}</LocaleLink>
