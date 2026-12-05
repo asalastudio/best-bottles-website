@@ -97,8 +97,8 @@ Checked against the 20 Nov production audit (`docs/CAP_SWATCH_COVERAGE_2026-11-2
 | 18-400CpShortBlk | 20. Caps/26. 18-400 Cap/1. CP18-400ShortBlk.psd | 4 |
 | 20-400Cp2ozShortBlk | 20. Caps/2. 20-400  Cap/27. CP20-4002ozShortBlk.psd | 3 |
 | 20-400cp1ozShortBlk | 20. Caps/2. 20-400  Cap/28. CP20-4001ozShortBlk.psd | 3 |
-| 8-425CpShortBlack | 20. Caps/20.  8-245 Caps/1. CP8-425ShortBlack .psd | 1 |
-| 8-425CpShortWhite | 20. Caps/20.  8-245 Caps/2. CP8-425ShortWhite.psd | 1 |
+| 8-425CpShortBlack | 20. Caps/20.  8-245 Caps/1. CP8-425ShortBlack .psd | 2 |
+| 8-425CpShortWhite | 20. Caps/20.  8-245 Caps/2. CP8-425ShortWhite.psd | 2 |
 | AnSp18-415Blk | 20. Caps/9. 18-415 Ansp /29. Ansp18-415Blk.psd | 17 |
 | AnSp18-415Gl | 20. Caps/9. 18-415 Ansp /27. Ansp18-415Gl.psd | 17 |
 | AnSp18-415IvyGl | 20. Caps/9. 18-415 Ansp /28. Ansp18-415IvyGl.psd | 17 |
@@ -145,8 +145,6 @@ Checked against the 20 Nov production audit (`docs/CAP_SWATCH_COVERAGE_2026-11-2
 | CP18-415Wh | 2.  18-415 Bottles /32. 18415 Caps /18415/10. CP18-415RdcrWh.psd | 26 |
 | CP8-425GlChainShortShnGlCap | 20. Caps/21. Hearts 8-245 Caps/2. CP8-425GlChainShortShnGlCap.psd | 1 |
 | CP8-425RedTslShortShnGlCap | 20. Caps/21. Hearts 8-245 Caps/4. CP8-425RedTslShortShnGlCap.psd | 1 |
-| CP8-425TallBlack | 20. Caps/20.  8-245 Caps/5. CP8-425TallBlack.psd | 1 |
-| CP8-425TallWhite | 12. Vials/0. All Vials/Capped/1. GBVClr2mlWhtCap..psd | 1 |
 | CPRoll13-415BlackDot | 20. Caps/19. 13-415 Roll on/1. CPRoll13-415BlackDot.psd | 28 |
 | CPRoll13-415BlkSh | 20. Caps/19. 13-415 Roll on/9. CPRoll13-415BlkSh.psd | 26 |
 | CPRoll13-415Cu | 20. Caps/19. 13-415 Roll on/7. CPRoll13-415Cu.psd | 26 |
@@ -209,8 +207,10 @@ Checked against the 20 Nov production audit (`docs/CAP_SWATCH_COVERAGE_2026-11-2
 Their options have a reviewed photo of their own, or the catalog has no option for the component.
 
 - CP14mmAppShnSlBlueDot: 20. Caps/28. 14.3 Cap/1. CP14mmAppShnSlBlueDot.psd
+- CP8-425TallBlack: 20. Caps/20.  8-245 Caps/5. CP8-425TallBlack.psd
 - CP8-425TallShnGl: 20. Caps/20.  8-245 Caps/4. CP8-425TallShnGl.psd
 - CP8-425TallShnSl: 20. Caps/20.  8-245 Caps/3. CP8-425TallShnSl.psd
+- CP8-425TallWhite: 12. Vials/0. All Vials/Capped/1. GBVClr2mlWhtCap..psd
 - Drp20-4001ozShnSlTrimBlkBulb: 20. Caps/3. 20-400 Droppers/9. DRP20-4001ozShnSlTrimBlkBulb.psd
 
 ## Options mapped that the 20 Nov audit did not list

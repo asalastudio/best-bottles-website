@@ -58,6 +58,18 @@ describe("imported cap finish evidence", () => {
             expect(resolveVariant(variants, { cap, roller: null })?.websiteSku).toBe(sku);
         }
     });
+    it("calls the 2 ml clear vial's cap short and shows the short ribbed 8-425 cap photos", async () => {
+        for (const websiteSku of ["GBVialClr2mlBlackCap", "GBVialClr2mlWhtCap"]) {
+            expect(normalizeImportedCapColor({ websiteSku, color: "Clear", capColor: "Black", capStyle: "Tall" }).capStyle).toBe("Short");
+        }
+        // Only a wrong "Tall" is corrected, and only on the verified SKUs.
+        const other = { websiteSku: "GBCyl9BlkSht", color: "Clear", capColor: "Black", capStyle: "Tall" };
+        expect(normalizeImportedCapColor(other)).toBe(other);
+        const options = (await import("@/lib/products/cap-swatch-photo-options.generated.json")).default as Record<string, string>;
+        expect(options.GBVialClr2mlBlackCap).toBe("8-425CpShortBlack");
+        expect(options.GBVialClr2mlWhtCap).toBe("8-425CpShortWhite");
+        expect(options.GBVialClr2mlBlackCap).toBe(options.GBVAmb2BlackCap);
+    });
     it("preserves explicit component colors and unknown-SKU evidence", () => {
         const explicit = { ...frosted[0], capColor: "Shiny Black" };
         expect(normalizeImportedCapColor(explicit)).toBe(explicit);
