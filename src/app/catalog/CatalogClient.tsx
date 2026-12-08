@@ -1740,7 +1740,7 @@ export default function CatalogClient({
                                         }}
                                         className="min-h-11 flex-[2] bg-[#1c1c1e] py-3 text-[12px] font-medium uppercase tracking-[0.14em] text-white"
                                     >
-                                        {isLoading ? "Loading results" : `Show ${totalCount} ${totalCount === 1 ? "product" : "products"}`}
+                                        {isFetchingCatalog ? "Updating results…" : `Show ${totalCount} ${totalCount === 1 ? "product" : "products"}`}
                                     </button>
                                 </div>
                             </motion.div>

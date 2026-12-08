@@ -866,11 +866,13 @@ export default function ConfiguratorPdp({
     try { void navigator.clipboard.writeText(resolvedSku); setSkuCopied(true); setTimeout(() => setSkuCopied(false), 1400); } catch {}
   };
 
-  /* 1. Glass Finish — the colourways this family sells, as cards */
+  /* 1. Glass / Body Finish — the colourways this family sells, as cards */
+  const isMetalAtomizer = /atomizer/i.test(groupTitle);
+  const bodyFinishLabel = isMetalAtomizer ? "Body Finish" : "Glass Finish";
   const glassStep = isBottle && (glassOptions?.length ?? 0) > 0 ? (
     <div>
       <p className="mb-3 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-label text-slate">
-        1. Glass Finish
+        1. {bodyFinishLabel}
         <span className="normal-case tracking-normal text-caption text-obsidian ml-0.5">· {glassLabel}</span>
       </p>
       <div className="grid grid-cols-4 gap-2 lg:grid-cols-[repeat(auto-fill,minmax(56px,72px))]">
@@ -913,7 +915,7 @@ export default function ConfiguratorPdp({
   /* Your Configuration — the spec card with the resolved SKU */
   const configRows: Array<[string, string]> = isBottle ? [
       ["Family", groupTitle],
-      ["Glass Finish", glassLabel],
+      [bodyFinishLabel, glassLabel],
       ...(neckSize ? [["Neck Finish", neckSize] as [string, string]] : []),
       ["Closure", activeMeta?.name ?? "Bottle only"],
       ...(finishLabel ? [["Closure Finish", finishLabel] as [string, string]] : []),
@@ -982,6 +984,8 @@ export default function ConfiguratorPdp({
     </div>
   ) : null;
 
+  const closureStepNumber = (glassStep ? 1 : 0) + (rollerStep ? 1 : 0) + 1;
+
   const stepPanel = (
     <div className="min-w-0">
       {identity}
@@ -990,7 +994,7 @@ export default function ConfiguratorPdp({
       {glassStep ? <div className="mt-5">{glassStep}</div> : null}
       {rollerStep}
       <div className="mt-5 pt-4 border-t border-champagne/50">
-        {finishRow(false, isBottle ? "3. Closure Finish" : productPresentation?.optionLabel ?? "Product Option")}
+        {finishRow(false, isBottle ? `${closureStepNumber}. Closure Finish` : productPresentation?.optionLabel ?? "Product Option")}
       </div>
       <div className="focused-pdp-cta-cluster mt-5" data-pdp-cta-cluster="above-fold">
         {ctaStack}
