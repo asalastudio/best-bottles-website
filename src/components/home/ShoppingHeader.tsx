@@ -102,7 +102,7 @@ export default function ShoppingHeader() {
                         <RegionSelector />
                     </div>
                 </div>
-                <LocaleLink href="/" className={styles.brand} aria-label={t('home')}><BrandWordmark tagline/></LocaleLink>
+                <LocaleLink href="/" className={styles.brand} aria-label={t('home')}><span aria-hidden="true"><BrandWordmark tagline/></span></LocaleLink>
                 <div className={styles.headerRight}>
                     <button type="button" className={styles.searchTrigger} aria-expanded={activeMega === 'search'} aria-controls="search-mega-menu" onClick={() => toggleMega('search')}><MagnifyingGlass size={18}/><span>{t('search')}</span></button>
                     {/* A labelled box, so it reads as the place to get help (Best Bottles, 2026-09-17). Narrower desktops keep the short label. */}

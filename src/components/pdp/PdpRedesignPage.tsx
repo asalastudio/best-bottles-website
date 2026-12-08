@@ -380,6 +380,7 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
             capColor: rectangleGlass ? null : activeCap?.name ?? null,
             category: group.category,
             neckThreadSize: selected.neckThreadSize ?? group.neckThreadSize ?? null,
+            imageUrl: getProductHero(selected.websiteSku)?.url ?? selected.imageUrl ?? null,
             webPrice1pc: selected.webPrice1pc ?? null,
             webPrice10pc: selected.webPrice10pc ?? null,
             webPrice12pc: selected.webPrice12pc ?? null,

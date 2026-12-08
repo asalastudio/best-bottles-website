@@ -94,7 +94,7 @@ export default function Footer() {
                             <item.icon size={21} weight="light" className="shrink-0 text-muted-gold" />
                             <div>
                                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white">{t(item.titleKey)}</p>
-                                <p className="mt-1 text-[10px] text-white/48">{t(item.detailKey)}</p>
+                                <p className="mt-1 text-[10px] text-white/70">{t(item.detailKey)}</p>
                             </div>
                         </div>
                     ))}
@@ -105,7 +105,7 @@ export default function Footer() {
                 <div className="grid gap-12 border-b border-white/12 pb-12 md:grid-cols-2 lg:grid-cols-12 lg:gap-8 lg:pb-16">
                     <div className="lg:col-span-3">
                         <LocaleLink href="/" aria-label={t("home")} className="inline-block transition-opacity hover:opacity-80">
-                            <span className="flex items-center gap-4">
+                            <span className="flex items-center gap-4" aria-hidden="true">
                                 <BrandBottleMark size={48} reversed />
                                 <span className="flex flex-col gap-2 font-sans text-bone">
                                     <span className="text-[16px] font-bold tracking-[0.32em]">BEST BOTTLES</span>
@@ -170,7 +170,7 @@ export default function Footer() {
                         <div className="mt-5 space-y-2 text-xs">
                             <a href="tel:+18009363628" className="block text-white/70 transition-colors hover:text-muted-gold">1-800-936-3628</a>
                             <a href="mailto:sales@nematinternational.com" className="block text-white/70 transition-colors hover:text-muted-gold">sales@nematinternational.com</a>
-                            <p className="text-white/42">{t("hours")}</p>
+                            <p className="text-white/70">{t("hours")}</p>
                         </div>
 
                         <form onSubmit={handleSubscribe} className="mt-8">
