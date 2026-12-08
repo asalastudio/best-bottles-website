@@ -94,6 +94,8 @@ export default function CollectionShopping({data,browse}:{data:HomepageData|null
     return <div className={styles.page}>
         <ShoppingHero slides={data?.useEditorialArtwork ? data.heroSlides : undefined} hotspots={data?.heroHotspots}/>
         {/* Families, collections and the builder share one tab switcher below the hero. */}
-        <ShopThreeWays data={data} familyCounts={browse?.familyCounts} familySizes={browse?.familySizes}/>
+        <div id="find-your-bottle" className="scroll-mt-28">
+            <ShopThreeWays data={data} familyCounts={browse?.familyCounts} familySizes={browse?.familySizes}/>
+        </div>
     </div>;
 }

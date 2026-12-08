@@ -124,8 +124,13 @@ export default function PdpBuyBox({
     };
 
     const disabled = addState !== "add";
-    // The pack's published price × packs, as the legacy menu prices it; the parent's line total when no ladder applies.
-    const packTotal = activeTier && unitPrice != null && qty % packSize === 0 ? activeTier.packPrice * (qty / packSize) : lineTotal;
+    // When Shopify honors volume tiers, price whole sets at the published pack total;
+    // otherwise bill the 1-pc online rate (`lineTotal`) so PDP, inline order summary,
+    // Cart drawer, and Shopify checkout match to the cent.
+    const packTotal = activeTier && activeTier.appliesAtCheckout && unitPrice != null && qty % packSize === 0
+        ? activeTier.packPrice * (qty / packSize)
+        : lineTotal;
+    const shownUnitPrice = activeTier && activeTier.appliesAtCheckout ? activeTier.unitPrice : unitPrice;
     const addLabel = addState === "sold-out"
         ? "Out of stock"
         : addState === "unavailable"
@@ -184,7 +189,7 @@ export default function PdpBuyBox({
                         onKeyDown={(event) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); openMenu(); } }}
                         data-testid="pdp-pack-toggle"
                     >
-                        <span>Set of <b>{packSize.toLocaleString("en-US")}</b>{activeTier && unitPrice != null ? ` · ${formatPrice(activeTier.unitPrice)} each` : ""}</span>
+                        <span>Set of <b>{packSize.toLocaleString("en-US")}</b>{shownUnitPrice != null ? ` · ${formatPrice(shownUnitPrice)} each` : ""}</span>
                         <span className={styles.packChevron} aria-hidden>{menuOpen ? "▴" : "▾"}</span>
                     </button>
                     {menuOpen && (
@@ -202,8 +207,14 @@ export default function PdpBuyBox({
                                         onClick={() => { pickPack(index); closeMenu(true); }}
                                         data-tier-min={tier.minQty}
                                     >
-                                        <span>{packOptionLabel(tier, formatPrice)}</span>
-                                        {tier.savePct > 0 ? <span className={styles.packSave}>{tier.savePct}% off</span> : null}
+                                        <span>{tier.appliesAtCheckout || unitPrice == null
+                                            ? packOptionLabel(tier, formatPrice)
+                                            : `Set of ${tier.minQty.toLocaleString("en-US")} – ${formatPrice(Math.round(tier.minQty * unitPrice * 100) / 100)} (${formatPrice(unitPrice)} each)`}</span>
+                                        {tier.savePct > 0 ? (
+                                            <span className={styles.packSave}>
+                                                {tier.appliesAtCheckout ? `${tier.savePct}% off` : `${formatPrice(tier.unitPrice)}/ea on quote`}
+                                            </span>
+                                        ) : null}
                                     </button>
                                 ))}
                             </div>
