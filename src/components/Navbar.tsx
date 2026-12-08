@@ -430,7 +430,9 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                             aria-label={t("home")}
                             className="flex flex-1 min-h-11 items-center justify-center xl:flex-none xl:justify-self-center"
                         >
-                            <BrandWordmark tagline />
+                            <span aria-hidden="true">
+                                <BrandWordmark tagline />
+                            </span>
                         </LocaleLink>
                         <div className="ml-auto flex min-w-9 shrink-0 items-center justify-end space-x-2 xl:ml-0 xl:min-w-0 xl:justify-self-end">
                         {!hideSearch && (
@@ -648,7 +650,12 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                         className="fixed inset-0 bg-obsidian/40 z-[60] xl:hidden"
                         onClick={closeMobileMenu}
                     />
-                    <div className="fixed top-0 left-0 bottom-0 z-[61] w-[360px] max-w-[88vw] bg-bone border-r border-champagne shadow-2xl xl:hidden flex flex-col">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Site navigation"
+                        className="fixed top-0 left-0 bottom-0 z-[61] w-[360px] max-w-[88vw] bg-bone border-r border-champagne shadow-2xl xl:hidden flex flex-col"
+                    >
                         <div className="h-[44px] bg-obsidian" />
                         <div className="h-[72px] px-4 flex items-center justify-between border-b border-champagne">
                             <LocaleLink

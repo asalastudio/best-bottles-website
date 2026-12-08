@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { ClerkProvider } from "@clerk/nextjs";
 import ConvexClientProvider from "@/components/ConvexClientProvider";
 import { CartProvider } from "@/components/CartProvider";
@@ -10,11 +11,14 @@ import {
     type MegaMenuPanelsData,
 } from "@/components/SanityMegaMenuProvider";
 import GraceProvider from "@/components/grace/GraceProviderShell";
-import GraceChatDrawerHost from "@/components/grace/GraceChatDrawerHost";
 import GraceLayoutShell from "@/components/grace/GraceLayoutShell";
 import { AnalyticsProvider } from "@/components/AnalyticsProvider";
 import { CLERK_ENABLED } from "@/lib/clerk";
 import { clerkAppearance } from "@/lib/clerkAppearance";
+
+// The Grace drawer is only shown when a visitor opens it; keeping it out of the
+// initial bundle reduces first-load JS and mobile TBT on every storefront page.
+const GraceChatDrawerHost = dynamic(() => import("@/components/grace/GraceChatDrawerHost"), { ssr: false });
 
 // megaMenuPanels is fetched in the Server Component root layout and passed
 // down as a prop, because this file is a Client Component boundary and cannot

@@ -513,7 +513,7 @@ function LineItemRow({
             {/* Capacity */}
             <td className="py-3 px-4 text-center">
                 <span className="text-xs text-obsidian">
-                    {group.capacity && group.capacity !== "0 ml (0 oz)" ? group.capacity : "—"}
+                    {group.capacity && !/^0\s*ml\b/i.test(group.capacity.trim()) ? group.capacity : "—"}
                 </span>
             </td>
 
@@ -722,7 +722,7 @@ function LineItemMobileCard({
                                 <div className="bg-bone rounded px-2 py-1.5">
                                     <p className="text-[9px] text-slate uppercase tracking-wider mb-0.5">Capacity</p>
                                     <p className="text-xs text-obsidian font-medium">
-                                        {group.capacity && group.capacity !== "0 ml (0 oz)" ? group.capacity : "—"}
+                                        {group.capacity && !/^0\s*ml\b/i.test(group.capacity.trim()) ? group.capacity : "—"}
                                     </p>
                                 </div>
                                 <div className="bg-bone rounded px-2 py-1.5">

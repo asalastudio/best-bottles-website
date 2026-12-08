@@ -220,8 +220,17 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                                             style={{ border: "1px solid rgba(212, 197, 169, 0.3)" }}
                                         >
                                             <div className="flex gap-3">
-                                                <div className="w-16 h-16 rounded-xl shrink-0 flex items-center justify-center bg-bone/80 border border-champagne/40">
-                                                    <ShoppingBag className="text-champagne" size={24} />
+                                                <div className="w-16 h-16 rounded-xl shrink-0 flex items-center justify-center overflow-hidden bg-bone/80 border border-champagne/40">
+                                                    {item.imageUrl ? (
+                                                        // eslint-disable-next-line @next/next/no-img-element
+                                                        <img
+                                                            src={item.imageUrl}
+                                                            alt={item.itemName}
+                                                            className="w-full h-full object-contain p-1"
+                                                        />
+                                                    ) : (
+                                                        <ShoppingBag className="text-champagne" size={24} />
+                                                    )}
                                                 </div>
 
                                                 <div className="flex-1 min-w-0 pr-6">
@@ -246,7 +255,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                                                         <div className="flex items-center gap-1 rounded-md overflow-hidden bg-bone/50 border border-champagne/50">
                                                             <button
                                                                 onClick={() => updateQuantity(item.graceSku, item.quantity - 1)}
-                                                                className="w-11 h-11 flex items-center justify-center text-obsidian/60 hover:text-obsidian hover:bg-white transition-colors cursor-pointer"
+                                                                className="w-11 h-11 flex items-center justify-center text-obsidian/70 hover:text-obsidian hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-obsidian transition-colors cursor-pointer"
                                                                 aria-label="Decrease quantity"
                                                             >
                                                                 <Minus size={12} />
@@ -256,7 +265,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                                                             </span>
                                                             <button
                                                                 onClick={() => updateQuantity(item.graceSku, item.quantity + 1)}
-                                                                className="w-11 h-11 flex items-center justify-center text-obsidian/60 hover:text-obsidian hover:bg-white transition-colors cursor-pointer"
+                                                                className="w-11 h-11 flex items-center justify-center text-obsidian/70 hover:text-obsidian hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-obsidian transition-colors cursor-pointer"
                                                                 aria-label="Increase quantity"
                                                             >
                                                                 <Plus size={12} />
