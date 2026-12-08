@@ -412,8 +412,8 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                     <button aria-label={`Cart${mounted && isCartHydrated ? `, ${itemCount} items` : ""}`} onClick={() => setCartOpen(true)}><ShoppingBag size={24} />{mounted && isCartHydrated && itemCount > 0 && <span>{itemCount > 99 ? "99+" : itemCount}</span>}</button>
                 </div>}
                 <div className="max-w-[1440px] mx-auto px-4 sm:px-6">
-                    {/* Row 1: desktop = [reserved: region/currency] | centred wordmark | search + actions. mobile = hamburger | centred wordmark | spacer */}
-                    <div className="relative flex h-[56px] items-center gap-2 sm:gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:h-[60px] xl:gap-4 2xl:gap-6">
+                    {/* Row 1: desktop = [reserved: region/currency] | centred wordmark | search + actions. mobile = hamburger | centred wordmark | actions */}
+                    <div className="relative flex h-[56px] items-center gap-2 sm:gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:h-[60px] xl:gap-4 2xl:gap-6">
                         <button
                             aria-label={t("openMenu")}
                             className="xl:hidden p-2 -ml-2 text-obsidian hover:text-muted-gold transition-colors shrink-0"
@@ -436,14 +436,14 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                         {!hideSearch && (
                             <form
                                 onSubmit={handleSearchSubmit}
-                                className="group/search relative hidden min-w-0 items-center space-x-2 rounded-xl border border-champagne bg-white/60 px-3 py-2 transition-all duration-200 focus-within:border-muted-gold focus-within:ring-2 focus-within:ring-muted-gold/15 xl:flex xl:w-[240px] 2xl:w-[300px]"
+                                className="group/search relative hidden min-w-0 items-center space-x-2 rounded-xl border border-champagne bg-white/60 px-3 py-2 transition-all duration-200 focus-within:border-muted-gold focus-within:ring-2 focus-within:ring-muted-gold/15 xl:flex xl:w-[170px] 2xl:w-[270px]"
                                 suppressHydrationWarning
                             >
                             <MagnifyingGlass className="text-slate shrink-0" size={16} />
                             <input
                                 type="search"
                                 name="search"
-                                autoComplete="search"
+                                autoComplete="off"
                                 enterKeyHint="search"
                                 value={searchValue}
                                 onChange={(e) => setSearchValue(e.target.value)}
@@ -505,7 +505,7 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                             <button
                                 aria-label="Cart"
                                 onClick={() => setCartOpen(true)}
-                                className={`${variant === "catalog" ? "flex" : "hidden xl:flex"} items-center p-2 hover:text-muted-gold transition-colors relative cursor-pointer`}
+                                className="flex items-center p-2 hover:text-muted-gold transition-colors relative cursor-pointer"
                             >
                                 <ShoppingBag className="text-obsidian" size={20} />
                                 {mounted && isCartHydrated && itemCount > 0 && (

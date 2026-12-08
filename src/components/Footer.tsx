@@ -16,6 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import { api } from "../../convex/_generated/api";
 import { useCopy } from "@/i18n/useCopy";
+import { useGrace } from "@/components/useGrace";
 
 const FOOTER_GROUPS = [
     {
@@ -35,7 +36,7 @@ const FOOTER_GROUPS = [
             ["packagingInsights", "/blog"],
             ["shippingReturns", "/shipping-returns"],
             ["helpMeChoose", "/#find-your-bottle"],
-            ["talkWithGrace", "/#find-your-bottle"],
+            ["talkWithGrace", "#ask-grace"],
         ],
     },
     {
@@ -56,6 +57,7 @@ const SERVICE_ITEMS = [
 
 export default function Footer() {
     const submitForm = useMutation(api.forms.submit);
+    const { open: openGrace } = useGrace();
     const [email, setEmail] = useState("");
     const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
     const t = useCopy("footer");
@@ -137,9 +139,19 @@ export default function Footer() {
                             <ul className="mt-5 space-y-3.5">
                                 {group.links.map(([labelKey, href]) => (
                                     <li key={labelKey}>
-                                        <LocaleLink href={href} className="text-xs text-white/58 transition-colors hover:text-muted-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-muted-gold">
-                                            {t(labelKey)}
-                                        </LocaleLink>
+                                        {href === "#ask-grace" ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => openGrace()}
+                                                className="text-xs text-white/58 transition-colors hover:text-muted-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-muted-gold cursor-pointer"
+                                            >
+                                                {t(labelKey)}
+                                            </button>
+                                        ) : (
+                                            <LocaleLink href={href} className="text-xs text-white/58 transition-colors hover:text-muted-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-muted-gold">
+                                                {t(labelKey)}
+                                            </LocaleLink>
+                                        )}
                                     </li>
                                 ))}
                                 {group.titleKey === "company" && (

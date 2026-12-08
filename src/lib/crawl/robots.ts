@@ -50,13 +50,34 @@ export function isPrivatePath(pathname: string): boolean {
         : pathname === prefix || pathname.startsWith(`${prefix}/`)));
 }
 
+export function isPreviewOrStagingOrigin(siteUrl: string): boolean {
+    try {
+        const host = new URL(siteUrl).hostname.toLowerCase();
+        return host.endsWith(".vercel.app") || host === "localhost" || host === "127.0.0.1";
+    } catch {
+        return false;
+    }
+}
+
 /**
  * robots.txt for `siteUrl`, the same origin the pages' canonical links use
  * (`SITE_URL` in src/lib/seo.ts), so robots, sitemaps and canonicals can never
- * disagree about the host.
+ * disagree about the host. Pre-launch `.vercel.app` origins disallow all
+ * crawling so preview deployments are never accidentally indexed.
  */
 export function buildRobots(siteUrl: string): MetadataRoute.Robots {
     const origin = siteUrl.replace(/\/+$/, "");
+    if (isPreviewOrStagingOrigin(origin)) {
+        return {
+            rules: [
+                {
+                    userAgent: ["*", ...NAMED_CRAWLERS],
+                    disallow: "/",
+                },
+            ],
+            host: origin,
+        };
+    }
     return {
         rules: [
             {

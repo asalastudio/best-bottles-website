@@ -93,11 +93,12 @@ describe("robots.txt", () => {
         }
     });
 
-    it("names the same origin as the canonical links for Host and both sitemaps", () => {
+    it("disallows all crawling on .vercel.app preview origins so staging is never indexed", () => {
         const preCutover = serializeRobotsTxt(buildRobots("https://best-bottles-website.vercel.app/"));
         expect(preCutover).toContain("Host: https://best-bottles-website.vercel.app\n");
-        expect(preCutover).toContain("Sitemap: https://best-bottles-website.vercel.app/sitemap.xml\n");
-        expect(preCutover).toContain("Sitemap: https://best-bottles-website.vercel.app/server-sitemap.xml\n");
+        expect(preCutover).toContain("Disallow: /\n");
+        expect(preCutover).not.toContain("Allow: /");
+        expect(preCutover).not.toContain("Sitemap:");
         expect(preCutover).not.toContain("bestbottles.com");
     });
 });
@@ -109,14 +110,14 @@ describe("robots.txt and sitemap routes follow SITE_URL", () => {
     });
 
     it("use NEXT_PUBLIC_SITE_URL, the origin layout.tsx gives metadataBase", async () => {
-        vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://best-bottles-website.vercel.app");
+        vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://www.bestbottles.com");
         vi.resetModules();
         const [{ SITE_URL }, { default: robots }, { default: sitemap }] = await Promise.all([
             import("@/lib/seo"),
             import("@/app/robots"),
             import("@/app/sitemap"),
         ]);
-        expect(SITE_URL).toBe("https://best-bottles-website.vercel.app");
+        expect(SITE_URL).toBe("https://www.bestbottles.com");
         const rules = robots();
         expect(rules.host).toBe(SITE_URL);
         expect([rules.sitemap].flat().every((url) => url?.startsWith(`${SITE_URL}/`))).toBe(true);
