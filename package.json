@@ -118,6 +118,7 @@
       "js-yaml": "^3.14.2"
     },
     "cross-spawn": "^7.1.2",
+    "eslint-plugin-react-hooks": "7.0.1",
     "next": {
       ".": "^16.5.1",
       "postcss": "^8.5.15"
@@ -139,7 +140,7 @@
     "convex-test": "^0.0.56",
     "dotenv": "^17.3.1",
     "eslint": "^9",
-    "eslint-config-next": "^16.5.1",
+    "eslint-config-next": "16.2.12",
     "shadcn": "^3.8.5",
     "tailwindcss": "^4",
     "tsx": "^4.22.4",
