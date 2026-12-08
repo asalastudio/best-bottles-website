@@ -260,9 +260,30 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                                                             >
                                                                 <Minus size={12} />
                                                             </button>
-                                                            <span className="text-[12px] font-medium text-obsidian min-w-[20px] text-center">
-                                                                {item.quantity}
-                                                            </span>
+                                                            <input
+                                                                key={`${item.graceSku}-${item.quantity}`}
+                                                                type="text"
+                                                                inputMode="numeric"
+                                                                pattern="[0-9]*"
+                                                                defaultValue={String(item.quantity)}
+                                                                aria-label={`Quantity for ${item.itemName}`}
+                                                                onFocus={(e) => e.currentTarget.select()}
+                                                                onBlur={(e) => {
+                                                                    const parsed = Number.parseInt(e.currentTarget.value.replace(/[^0-9]/g, ""), 10);
+                                                                    if (Number.isFinite(parsed) && parsed >= 1 && parsed !== item.quantity) {
+                                                                        updateQuantity(item.graceSku, Math.min(99_999, parsed));
+                                                                    } else {
+                                                                        e.currentTarget.value = String(item.quantity);
+                                                                    }
+                                                                }}
+                                                                onKeyDown={(e) => {
+                                                                    if (e.key === "Enter") {
+                                                                        e.preventDefault();
+                                                                        e.currentTarget.blur();
+                                                                    }
+                                                                }}
+                                                                className="w-12 h-11 bg-transparent text-[12px] font-medium text-obsidian text-center tabular-nums focus:bg-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-obsidian"
+                                                            />
                                                             <button
                                                                 onClick={() => updateQuantity(item.graceSku, item.quantity + 1)}
                                                                 className="w-11 h-11 flex items-center justify-center text-obsidian/70 hover:text-obsidian hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-obsidian transition-colors cursor-pointer"

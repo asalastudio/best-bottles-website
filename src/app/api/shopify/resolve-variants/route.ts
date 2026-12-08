@@ -77,12 +77,24 @@ export async function POST(req: NextRequest) {
         });
         const fallbackItems = requestedItems.filter((item) => !matchingDirectItems.includes(item));
         const fallbackSkus = [...new Set(fallbackItems.map((item) => item.sku))];
+        const clampedSkus: Array<{ sku: string; requested: number; available: number }> = [];
+        const clampQty = (sku: string, requested: number, maxOrderable: number | null | undefined): number => {
+            if (typeof maxOrderable === "number" && Number.isFinite(maxOrderable) && requested > maxOrderable) {
+                const available = Math.max(0, Math.floor(maxOrderable));
+                clampedSkus.push({ sku, requested, available });
+                return available;
+            }
+            return requested;
+        };
+
         const directCheckoutItems = matchingDirectItems.flatMap((item) => {
             const state = directStateById.get(item.shopifyVariantId as string);
             if (!state?.available) return [];
+            const quantity = clampQty(item.sku, item.quantity, state.maxOrderableQuantity);
+            if (quantity <= 0) return [];
             return [{
                 variantId: state.variantId,
-                quantity: item.quantity,
+                quantity,
                 sku: item.sku,
             }];
         });
@@ -103,21 +115,37 @@ export async function POST(req: NextRequest) {
 
         const resolvedCheckoutItems = variants
             .filter((v) => v.available)
-            .map((v) => ({
-                variantId: v.variantId,
-                quantity: skuToQuantity[v.sku] ?? 1,
-                sku: v.sku,
-            }));
+            .flatMap((v) => {
+                const quantity = clampQty(v.sku, skuToQuantity[v.sku] ?? 1, v.maxOrderableQuantity);
+                if (quantity <= 0) return [];
+                return [{
+                    variantId: v.variantId,
+                    quantity,
+                    sku: v.sku,
+                }];
+            });
         const checkoutItems = [...directCheckoutItems, ...resolvedCheckoutItems];
 
-        // Enforce against fresh Shopify prices after unavailable lines are excluded.
+        // Enforce against fresh Shopify prices AND clamped orderable stock so Shopify
+        // cannot silently clamp a cart below the $50 order minimum after handoff.
         const prices = new Map([...directVariantStates, ...variants].map(v => [v.variantId, Number(v.price)]));
         const minimum = checkoutMinimum(checkoutItems.map(item => ({
             graceSku: item.variantId, shopifyVariantId: item.variantId,
             quantity: item.quantity, unitPrice: prices.get(item.variantId) ?? null,
         })));
         if (checkoutItems.length > 0 && !minimum.met) {
-            return Response.json({ error: checkoutMinimumMessage(minimum), code: "ORDER_MINIMUM", ...minimum }, { status: 422 });
+            const stockNote = clampedSkus.length > 0
+                ? `Only ${clampedSkus.map((c) => `${c.available.toLocaleString("en-US")} of ${c.sku}`).join(", ")} currently in stock. `
+                : "";
+            return Response.json(
+                {
+                    error: `${stockNote}${checkoutMinimumMessage(minimum)}`,
+                    code: "ORDER_MINIMUM",
+                    ...(clampedSkus.length > 0 ? { clampedSkus } : {}),
+                    ...minimum,
+                },
+                { status: 422 },
+            );
         }
 
         // A signed-in wholesale account checks out through a draft order so the
