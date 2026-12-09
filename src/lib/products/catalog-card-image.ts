@@ -9,8 +9,8 @@
 export const CATALOG_CARD_IMAGE_SIZES =
     "(max-width: 639px) calc(100vw - 32px), (max-width: 1023px) calc(50vw - 24px), (max-width: 1719px) calc((100vw - 352px) / 3), 456px";
 
-/** Cards in the first row on desktop (and the first one or two on phones) load eagerly; the rest stay lazy. */
-export const CATALOG_EAGER_CARD_COUNT = 3;
+/** First four desktop rows load eagerly at normal priority to eliminate visible scroll-in lag; later cards stay lazy. */
+export const CATALOG_EAGER_CARD_COUNT = 12;
 
 export type CatalogCardImageLoading = { preload?: boolean; loading?: "eager"; fetchPriority?: "high" };
 
