@@ -1088,10 +1088,11 @@ export const searchCatalog = query({
                 const sku = raw?.trim();
                 if (!sku) continue;
                 if (!plateThumbs.has(sku)) {
-                    const rows = [
-                        ...(await ctx.db.query("productPlates").withIndex("by_websiteSku", (q) => q.eq("websiteSku", sku)).collect()),
-                        ...(await ctx.db.query("productPlates").withIndex("by_graceSku", (q) => q.eq("graceSku", sku)).collect()),
-                    ];
+                    const [byWebsite, byGrace] = await Promise.all([
+                        ctx.db.query("productPlates").withIndex("by_websiteSku", (q) => q.eq("websiteSku", sku)).collect(),
+                        ctx.db.query("productPlates").withIndex("by_graceSku", (q) => q.eq("graceSku", sku)).collect(),
+                    ]);
+                    const rows = [...byWebsite, ...byGrace];
                     const newest = rows.sort((a, b) => b.importedAt - a.importedAt)[0];
                     plateThumbs.set(sku, newest?.thumb.url ?? null);
                 }
@@ -2122,6 +2123,10 @@ export const createProductFromTwin = mutation({
         // can show "$33.06 (12 pcs)" without recomputing money
         priceTiers: v.array(v.object({ minQty: v.number(), unitPrice: v.number(), totalPrice: v.number() })),
         source: v.string(),
+        // 2026-11-04 (Pillar sprayer finishes): a sprayer twin also names its finish in trimColor and graceDescription;
+        // when given, these replace the twin's instead of copying its finish onto the new SKU.
+        trimColor: v.optional(v.union(v.string(), v.null())),
+        graceDescription: v.optional(v.union(v.string(), v.null())),
     },
     returns: v.object({ created: v.boolean(), detail: v.string() }),
     handler: async (ctx, args) => {
@@ -2146,6 +2151,8 @@ export const createProductFromTwin = mutation({
             productGroupId: groups[0]._id,
             color: args.color,
             capColor: args.capColor,
+            ...(args.trimColor !== undefined ? { trimColor: args.trimColor } : {}),
+            ...(args.graceDescription !== undefined ? { graceDescription: args.graceDescription } : {}),
             itemName: args.itemName,
             itemDescription: args.itemDescription,
             priceTiers: args.priceTiers,

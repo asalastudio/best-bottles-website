@@ -12,6 +12,7 @@
  * registered paper-doll layer on the site.
  */
 import { useState, type CSSProperties } from "react";
+import { bostonDropperCutout } from "@/lib/products/boston-dropper-cutout";
 import { partCrop, type KitPartLike } from "@/lib/products/pdp-redesign/stage";
 import { displayImageUrl } from "@/lib/products/optimizable-image";
 import { markRegisterOptimizerUnavailable, registerImageSrc } from "@/lib/products/register-image";
@@ -34,7 +35,7 @@ export default function PdpKitPartImage({
     // A register master is served display-sized through the optimizer; if that
     // proxy cannot reach the Blob host (a local network quirk), show the master.
     const [raw, setRaw] = useState(false);
-    const src = raw ? part.image.url : part.box ? registerImageSrc(part.image.url, 256) : displayImageUrl(part.image.url, 640);
+    const src = raw ? part.image.url : part.box ? registerImageSrc(part.image.url, 128) : displayImageUrl(part.image.url, 640);
     return (
         <span
             className={className}
@@ -48,8 +49,9 @@ export default function PdpKitPartImage({
                 alt={alt}
                 draggable={false}
                 decoding="async"
+                loading="lazy"
                 onError={() => { if (src !== part.image.url && markRegisterOptimizerUnavailable(part.image.url)) setRaw(true); }}
-                style={{ position: "absolute", left: crop.left, top: crop.top, width: crop.imgWidth, height: crop.imgHeight, maxWidth: "none", display: "block" }}
+                style={{ position: "absolute", left: crop.left, top: crop.top, width: crop.imgWidth, height: crop.imgHeight, maxWidth: "none", display: "block", clipPath: bostonDropperCutout(part.image.url) }}
             />
         </span>
     );

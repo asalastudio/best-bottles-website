@@ -1,5 +1,6 @@
 "use client";
 
+import { registerDisplayDerivatives, type DisplayDerivativeMap } from "@/lib/products/display-derivative";
 import { useRegion } from "@/components/RegionProvider";
 
 import { decodeImage } from "@/lib/paper-doll/decode-image";
@@ -53,7 +54,7 @@ import cylinderCapThumbnails from "@/lib/products/cylinder-cap-thumbnails.genera
 import { bostonClosurePhoto } from "@/lib/products/boston-closure-photos";
 import { getCustomerFacingProductName } from "@/lib/products/customer-facing-names";
 import { atomizerVariantCardName, isVariantCardFamily } from "@/lib/products/variant-cards";
-import { getReleasedCatalogHero } from "@/lib/products/catalog-heroes";
+import { getReleasedCatalogHero, registerCatalogHeroes, type CatalogHeroSubset } from "@/lib/products/catalog-heroes";
 import { oneMlVialApplicator } from "@/lib/products/one-ml-vial-applicators";
 import { getLegacyProductRouteOverride } from "@/lib/products/legacy-product-route-overrides";
 import { filterVariantsForProductGroup, isLegacyBestBottlesImageUrl } from "@/lib/productVariantIntegrity";
@@ -78,7 +79,7 @@ import {
     type PdpAnalyticsDimension,
     type PendingPdpAnalyticsNavigation,
 } from "@/lib/products/pdp-analytics";
-import { dispatchPdpContextChange } from "@/lib/grace/pageContextEvents";
+import { dispatchPdpContextChange, publishPdpGroup } from "@/lib/grace/pageContextEvents";
 import {
     GRACE_PDP_PLATE_EVENT,
     isGracePdpPlateCommand,
@@ -1101,6 +1102,8 @@ export default function ProductDetailClient({
     localComponentKits = {},
     localAssetPreview = false,
     localAssetVersion = '',
+    displayDerivatives,
+    catalogHeroes,
     slug,
     initialData,
     initialPdpBlocks = [],
@@ -1120,7 +1123,13 @@ export default function ProductDetailClient({
     localComponentKits?: Record<string, BuilderKit>;
     localAssetPreview?: boolean;
     localAssetVersion?: string;
+    /** Delivery copies for every image in these props (resolved on the server, see display-derivative.server.ts). */
+    displayDerivatives?: DisplayDerivativeMap;
+    /** Hero rows for the SKUs this page lists (catalog-heroes.server.ts). */
+    catalogHeroes?: CatalogHeroSubset;
 }) {
+    registerDisplayDerivatives(displayDerivatives);
+    registerCatalogHeroes(catalogHeroes);
     const localComponentPreview = Object.keys(localComponentKits).length > 0;
     const { formatPrice: money } = useRegion();
     const formatPrice = (price: number | null | undefined): string => (price ? money(price) : "—");
@@ -1197,6 +1206,10 @@ export default function ProductDetailClient({
         const integrity = filterVariantsForProductGroup(data?.group, rawVariants).map(normalizeImportedCapColor);
         return filterVariantsForGroupIntent(activeSlug, integrity);
     }, [activeSlug, data?.group, data?.variants]);
+    // Grace builds her product context from the group this page rendered (no second Convex read).
+    useEffect(() => {
+        if (group) publishPdpGroup({ slug: activeSlug, group, variants });
+    }, [activeSlug, group, variants]);
     const isRollonGroup = /roll-?on/.test(activeSlug);
     const variantFromUrl = useMemo(
         () => selectedVariantParam

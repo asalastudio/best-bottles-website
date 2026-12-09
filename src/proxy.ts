@@ -152,6 +152,9 @@ export default async function proxy(req: NextRequest, event: NextFetchEvent) {
     if (rewritePath && clerkRes) {
         copyDownstreamHeaders(clerkRes, localized);
     }
+    if (req.nextUrl.hostname.toLowerCase().endsWith(".vercel.app")) {
+        localized.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
     setRequestHeader(localized, LOCALE_HEADER, locale);
     setRequestHeader(localized, PATHNAME_HEADER, originalPath);
     return localized;

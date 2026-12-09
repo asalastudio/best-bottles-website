@@ -1,4 +1,4 @@
-import { internalMutation, action } from "./_generated/server";
+import { internalMutation, internalAction } from "./_generated/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 
@@ -103,7 +103,7 @@ type ApplyBatchResult = {
     unmatchedSample: string[];
 };
 
-export const applyBatch = action({
+export const applyBatch = internalAction({
     args: {
         records: v.array(v.any()),
         batchIndex: v.number(),

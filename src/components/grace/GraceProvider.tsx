@@ -10,8 +10,9 @@ import {
     useRef,
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
-    type ReactNode,
+    useSyncExternalStore,
 } from "react";
 import { analytics } from "@/lib/analytics";
 import {
@@ -23,7 +24,6 @@ import {
     normalizeGraceCatalogNavigationPath,
 } from "@/lib/graceShapeIntent";
 import {
-    GraceContext,
     type GraceContextValue,
     type GraceStatus,
     type GraceMessage,
@@ -52,12 +52,10 @@ import {
     graceRefineDestination,
     type GraceRefinementProposal,
 } from "@/lib/grace/refineState";
-import {
-    createGraceOpenAIRealtimeAdapter,
-    GraceRealtimeConnectionCancelledError,
-    type GraceOpenAIRealtimeAdapter,
-    type GraceRealtimeToolImplementations,
-} from "@/lib/grace/openaiRealtimeAdapter";
+// Type-only: the SDK module itself loads on the first voice connect (lazyRealtimeAdapter).
+import type { GraceOpenAIRealtimeAdapter, GraceRealtimeToolImplementations } from "@/lib/grace/openaiRealtimeAdapter";
+import { createLazyGraceRealtimeAdapter } from "@/lib/grace/lazyRealtimeAdapter";
+import { GraceRealtimeConnectionCancelledError } from "@/lib/grace/realtimeErrors";
 import { GRACE_REALTIME_INSTRUCTIONS } from "@/lib/grace/realtimeInstructions";
 import { formatGraceMemoryLines, normalizeRememberNoteKind, resolveRememberNoteHref, type GraceMemoryNote } from "@/lib/grace/memoryNotes";
 import { buildGraceSiteCapabilities } from "@/lib/grace/siteCapabilities";
@@ -99,6 +97,9 @@ import {
     formatGraceNowViewingLines,
     mergePdpContextChange,
     PDP_CONTEXT_CHANGE_EVENT,
+    readLatestPdpContextChange,
+    readPdpGroup,
+    subscribePdpGroup,
     pdpContextUrlsAlign,
     resolveGraceDirectHitHref,
     resolveVerifiedGracePdpHref,
@@ -118,7 +119,7 @@ type GraceConversationController = {
 
 /** Distinct cap-related options across PDP variants so Grace does not assume a single cap type. */
 function summarizeCapsFromVariants(
-    variants: Array<{
+    variants: ReadonlyArray<{
         capHeight?: string | null;
         capStyle?: string | null;
         capColor?: string | null;
@@ -572,11 +573,11 @@ async function callGraceServerTool<T>(
 // ─── Provider ────────────────────────────────────────────────────────────────
 
 function GraceProviderBase({
-    children,
     userId,
+    onValue,
 }: {
-    children: ReactNode;
     userId: string | null;
+    onValue: (value: GraceContextValue) => void;
 }) {
     const router = useRouter();
     const pathname = usePathname();
@@ -806,7 +807,12 @@ function GraceProviderBase({
     }, [pathname]);
 
     const productSlug = pageType === "pdp" ? (stripLocalePrefix(pathname).split("/products/")[1] ?? null) : null;
-    const productGroupResult = useQuery(api.products.getProductGroup, productSlug ? { slug: productSlug } : "skip");
+    // The PDP publishes the group it rendered; Grace reads that instead of subscribing to the same
+    // full group read. Only a product page that published nothing for this slug falls back to the query.
+    const publishedPdpGroup = useSyncExternalStore(subscribePdpGroup, readPdpGroup, () => null);
+    const pagePdpGroup = productSlug && publishedPdpGroup?.slug === productSlug ? publishedPdpGroup : null;
+    const queriedPdpGroup = useQuery(api.products.getProductGroup, productSlug && !pagePdpGroup ? { slug: productSlug } : "skip");
+    const productGroupResult = pagePdpGroup ?? queriedPdpGroup;
 
     const pageUrl = useMemo(() => {
         const q = searchParams.toString();
@@ -814,7 +820,12 @@ function GraceProviderBase({
     }, [pathname, searchParams]);
     const pageUrlRef = useRef(pageUrl);
     pageUrlRef.current = pageUrl;
-    const [pdpContextChange, setPdpContextChange] = useState<PdpContextChange | null>(null);
+    // The engine loads after the page is idle: start from the selection the PDP announced before
+    // then, in the first render, so a voice start replayed by the shell already carries it.
+    const [pdpContextChange, setPdpContextChange] = useState<PdpContextChange | null>(() => {
+        const announced = readLatestPdpContextChange();
+        return announced?.websiteSku && pdpContextUrlsAlign(pageUrl, announced.pageUrl) ? announced : null;
+    });
 
     useEffect(() => {
         const receive = (event: Event) => {
@@ -864,7 +875,7 @@ function GraceProviderBase({
                     webPrice1pc: g.priceRangeMin ?? null,
                     applicator: applicatorTypes[0] ?? fromVariants[0],
                     applicatorTypes: applicatorTypes.length > 0 ? applicatorTypes : undefined,
-                    category: g.category,
+                    category: g.category ?? undefined,
                     variantCount: g.variantCount ?? variants.length,
                     capsSummary: capsSummary || undefined,
                     slug: productSlug ?? undefined,
@@ -2687,7 +2698,7 @@ function GraceProviderBase({
     }, []);
 
     const openAIAdapter = useMemo<GraceOpenAIRealtimeAdapter>(() =>
-        createGraceOpenAIRealtimeAdapter({
+        createLazyGraceRealtimeAdapter({
             baseInstructions: GRACE_REALTIME_INSTRUCTIONS,
             toolImplementations: clientTools as unknown as GraceRealtimeToolImplementations,
             knowledgeContext: {
@@ -3257,28 +3268,31 @@ function GraceProviderBase({
         voiceFailed, graceQuery, pageContext, browsingHistory, stopSpeaking, ownerKey,
     ]);
 
-    return (
-        <GraceContext.Provider value={contextValue}>
-            {children}
-        </GraceContext.Provider>
-    );
+    // The shell (GraceProviderShell) owns GraceContext and the page tree. This
+    // engine loads after the page is idle, or when Grace is first used, and
+    // publishes its value to the shell before the browser paints.
+    useLayoutEffect(() => {
+        onValue(contextValue);
+    }, [onValue, contextValue]);
+    return null;
 }
 
-function GraceProviderWithClerk({ children }: { children: ReactNode }) {
+function GraceProviderWithClerk({ onValue }: { onValue: (value: GraceContextValue) => void }) {
     const { userId } = useAuth();
-    return <GraceProviderBase userId={userId ?? null}>{children}</GraceProviderBase>;
+    return <GraceProviderBase userId={userId ?? null} onValue={onValue} />;
 }
 
+/** Grace's conversation engine. Rendered only by GraceProviderShell, which loads it on demand. */
 export default function GraceProvider({
-    children,
     withClerk = false,
+    onValue,
 }: {
-    children: ReactNode;
     withClerk?: boolean;
+    onValue: (value: GraceContextValue) => void;
 }) {
     if (withClerk) {
-        return <GraceProviderWithClerk>{children}</GraceProviderWithClerk>;
+        return <GraceProviderWithClerk onValue={onValue} />;
     }
 
-    return <GraceProviderBase userId={null}>{children}</GraceProviderBase>;
+    return <GraceProviderBase userId={null} onValue={onValue} />;
 }

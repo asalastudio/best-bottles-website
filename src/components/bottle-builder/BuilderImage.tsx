@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { bostonDropperCutout } from "@/lib/products/boston-dropper-cutout";
 import Image from "next/image";
 import { dropperGlassStartY } from "@/lib/bottle-builder/dropper-compositing";
 import exposedSprayers from "@/lib/bottle-builder/exposed-sprayers.generated.json";
@@ -9,7 +10,11 @@ import { builderBodyFrame, builderPreviewLayout } from "@/lib/bottle-builder/pre
 import { layerCropStyleForPart, layerTransform, previewFrame } from "@/lib/bottle-builder/preview-frame";
 import { isOptimizableImageUrl, isRegisterAssetUrl } from "@/lib/products/optimizable-image";
 import { markRegisterOptimizerUnavailable, registerImageSrc } from "@/lib/products/register-image";
+import { plugMaskStyle, sprayerPlugMask } from "@/lib/products/sprayer-glass-transmission";
 import { BEHIND_GLASS_SLOTS } from "@/lib/products/pdp-redesign/stage";
+import { displayDerivativeUrl } from "@/lib/products/display-derivative";
+
+type PreviewBounds = { left: number; right: number; top: number; bottom: number };
 
 /** Clear glass and the clear dip tube take the stage colour. A published dropper
  * part also contains its metal collar; multiplying a clear dropper assembly
@@ -25,13 +30,16 @@ function blendsIntoGlass(config: BuilderConfiguration, part: BuilderPart, stage:
     // The shaft and tube cut from a catalogue hero (src/lib/register/dip-tubes.ts) are the hero's own pixels, white shaft
     // included; multiplying would erase the shaft into the glass.
     if (part.slot === "diptube" && part.image.url.startsWith("/images/register/tubes/")) return false;
+    // The photographed PSD tubes and pipettes (seated-dip-tubes.py) are milky plastic and glass drawn as in the PSD;
+    // multiplying their white body would erase it, leaving only the outline.
+    if (part.image.url.startsWith("/images/approved-masters/dip-tube-")) return false;
     return config.color === "Clear" && (part.slot === "diptube"
         || (part.slot === "body" && (stage === "body" || config.fitment !== "Dropper" || splitDropper)));
 }
 
 /** These are the existing alpha layers on their registered canvas, never
  * independently resized parts. Only the viewport changes for thumbnails. */
-export default function BuilderImage({ config, parts, label, thumbnail = false, expanded = false, scale = 1, stage = "body", showCover = false, bodyReference, frameConfigurations, placeholder = false, priority = false }: {
+export default function BuilderImage({ config, parts, label, thumbnail = false, expanded = false, scale = 1, stage = "body", showCover = false, bodyReference, frameConfigurations, frameBounds, placeholder = false, priority = false }: {
     config: BuilderConfiguration;
     parts: BuilderPart[];
     label: string;
@@ -41,6 +49,9 @@ export default function BuilderImage({ config, parts, label, thumbnail = false, 
     showCover?: boolean;
     bodyReference?: BuilderConfiguration;
     frameConfigurations?: readonly BuilderConfiguration[];
+    /** Thumbnail only: frame on these layer bounds (every option in a grid) instead of this tile's own, so
+     * all the grid's parts share one scale and baseline on their registered canvas. */
+    frameBounds?: readonly PreviewBounds[];
     /** Relative chooser size; preserves all layer registration and the baseline. */
     scale?: number;
     /** Slate sits behind the layer until it paints — chooser tiles. */
@@ -79,7 +90,8 @@ export default function BuilderImage({ config, parts, label, thumbnail = false, 
         if (!rawRegister && markRegisterOptimizerUnavailable(url)) { setRawRegister(true); return; }
         retryOrFail(url);
     };
-    const layerHref = (url: string, width: 640 | 1200) => (rawRegister && isRegisterAssetUrl(url) ? url : registerImageSrc(url, width));
+    const layerHref = (url: string) => (rawRegister && isRegisterAssetUrl(url) ? url : registerImageSrc(url, thumbnail ? 256 : expanded ? 1200 : 640));
+    const deliveryCopy = (url: string) => rawRegister && isRegisterAssetUrl(url) ? null : displayDerivativeUrl(url, thumbnail ? 256 : 640);
     const urlKey = urls.join("|");
     const [loadState, setLoadState] = useState({ key: urlKey, count: 0 });
     if (loadState.key !== urlKey) setLoadState({ key: urlKey, count: 0 });
@@ -106,16 +118,16 @@ export default function BuilderImage({ config, parts, label, thumbnail = false, 
         // The body or exact assembly keeps its registered frame while Next
         // delivers a display-sized copy instead of the source-resolution file.
         const dimensions = stage === "complete" ? { width: 1000, height: 1100 } : config.bodyImage ?? { width: 1000, height: 1100 };
-        return wrap(<Image key={`${fallbackUrl}:${attempt(fallbackUrl)}`} src={fallbackUrl} alt={label} {...imgProps} width={dimensions.width} height={dimensions.height}
+        return wrap(<Image key={`${fallbackUrl}:${attempt(fallbackUrl)}`} src={deliveryCopy(fallbackUrl) ?? fallbackUrl} alt={label} {...imgProps} width={dimensions.width} height={dimensions.height}
             sizes={thumbnail ? "(max-width: 640px) 42vw, 220px" : "(max-width: 640px) 90vw, 520px"}
-            unoptimized={!isOptimizableImageUrl(fallbackUrl) || (rawRegister && isRegisterAssetUrl(fallbackUrl))} data-builder-layer={stage === "complete" ? "assembly" : "body"}
+            unoptimized={Boolean(deliveryCopy(fallbackUrl)) || !isOptimizableImageUrl(fallbackUrl) || (rawRegister && isRegisterAssetUrl(fallbackUrl))} data-builder-layer={stage === "complete" ? "assembly" : "body"}
             onError={() => onLayerError(fallbackUrl)} style={{ width: expanded ? "auto" : "100%", height: "100%", maxWidth: "100%", maxHeight: "100%", objectFit: "contain", objectPosition: "center", mixBlendMode: config.color === "Clear" && stage !== "complete" ? "multiply" : undefined, transform: expanded ? undefined : `scale(${Math.min(1, scale) * .88})`, transformOrigin: expanded ? "center center" : "bottom center" }} />);
     }
     const failed = layers.some(({ part }) => part.image.url === failedUrl);
     if (!parts.length || failed) return <span role="img" aria-label={label}>Image unavailable</span>;
-    const { x, y, width, height } = !thumbnail && frameConfigurations?.length && layout
-        ? builderBodyFrame(config, frameConfigurations, bodyReference, layout, { expanded })
-        : previewFrame(layout?.anchors ?? kit.anchors, layers.map(layer => layer.bounds), { scale, thumbnail, expanded });
+    const { x, y, width, height } = !thumbnail && layout && (layout.glassSizing || frameConfigurations?.length)
+        ? builderBodyFrame(config, frameConfigurations ?? [], bodyReference, layout, { expanded })
+        : previewFrame(layout?.anchors ?? kit.anchors, thumbnail && frameBounds?.length ? [...frameBounds] : layers.map(layer => layer.bounds), { scale, thumbnail, expanded });
     // A single registered body layer is the chooser tile. <img> fetches in
     // parallel with preload/priority; SVG <image href> waits on hydrate and
     // does not honor loading or fetchPriority — Cylinder tiles sat blank.
@@ -139,10 +151,10 @@ export default function BuilderImage({ config, parts, label, thumbnail = false, 
         return wrap(<span data-chooser-img style={{ containerType: "size", display: "grid", placeItems: "center", width: "100%", height: "100%", maxWidth: "100%", maxHeight: "100%", overflow: "hidden", mixBlendMode: blend }}>
             <span data-chooser-frame style={{ position: "relative", display: "block", overflow: "hidden", width: `min(100cqw, calc(100cqh * ${ratio}))`, height: `min(100cqh, calc(100cqw / ${ratio}))` }}>
             <span style={{ position: "absolute", inset: 0 }}>
-                <Image key={`${part.image.url}:${attempt(part.image.url)}`} src={part.image.url} alt={label} {...imgProps} width={part.image.width} height={part.image.height}
+                <Image key={`${part.image.url}:${attempt(part.image.url)}`} src={deliveryCopy(part.image.url) ?? part.image.url} alt={label} {...imgProps} width={part.image.width} height={part.image.height}
                     sizes={thumbnail ? "(max-width: 640px) 42vw, 220px" : "(max-width: 640px) 90vw, 520px"}
-                    unoptimized={!isOptimizableImageUrl(part.image.url) || (rawRegister && isRegisterAssetUrl(part.image.url))} data-builder-layer={part.slot}
-                    onError={() => onLayerError(part.image.url)} style={crop} />
+                    unoptimized={Boolean(deliveryCopy(part.image.url)) || !isOptimizableImageUrl(part.image.url) || (rawRegister && isRegisterAssetUrl(part.image.url))} data-builder-layer={part.slot}
+                    onError={() => onLayerError(part.image.url)} style={{ ...crop, clipPath: bostonDropperCutout(part.image.url) }} />
             </span>
             </span>
         </span>);
@@ -158,28 +170,34 @@ export default function BuilderImage({ config, parts, label, thumbnail = false, 
                         <clipPath id={opaqueId} clipPathUnits="userSpaceOnUse"><rect x="0" y="0" width={part.image.width} height={glassY} /></clipPath>
                         <clipPath id={glassId} clipPathUnits="userSpaceOnUse"><rect x="0" y={glassY} width={part.image.width} height={part.image.height - glassY} /></clipPath>
                     </defs>
-                    <image href={layerHref(part.image.url, thumbnail ? 640 : 1200)} width={part.image.width} height={part.image.height} x="0" y="0"
+                    <image href={layerHref(part.image.url)} width={part.image.width} height={part.image.height} x="0" y="0"
                         clipPath={`url(#${opaqueId})`} data-builder-layer={part.slot} data-builder-material="opaque"
                         onLoad={markLoaded} onError={() => onLayerError(part.image.url)} />
-                    <image href={layerHref(part.image.url, thumbnail ? 640 : 1200)} width={part.image.width} height={part.image.height} x="0" y="0"
+                    <image href={layerHref(part.image.url)} width={part.image.width} height={part.image.height} x="0" y="0"
                         clipPath={`url(#${glassId})`} data-builder-material="glass" style={{ mixBlendMode: "multiply" }}
                         onError={() => onLayerError(part.image.url)} />
                 </g>;
             }
+            const transmission = plugMaskStyle(sprayerPlugMask(kit, part));
             const baselineY = kit?.anchors?.baselineY;
-            if (part.box && BEHIND_GLASS_SLOTS.has(part.slot) && baselineY !== undefined && part.box.y + part.box.height > baselineY + 0.5) {
-                // A behind-glass layer (dip tube, pipette) never shows below the plate's baseline.
-                const visible = Math.max(0, ((baselineY - part.box.y) / part.box.height) * part.image.height);
+            const trimBottomPct = Math.max(0, Math.min(100, part.trimBottomPct ?? 0));
+            const baselineVisible = part.box && BEHIND_GLASS_SLOTS.has(part.slot) && baselineY !== undefined
+                && part.box.y + part.box.height > baselineY + 0.5
+                ? Math.max(0, (baselineY - part.box.y) / part.box.height) : 1;
+            const visibleFraction = Math.min(1 - trimBottomPct / 100, baselineVisible);
+            if (visibleFraction < 1) {
+                // Keep the physically trimmed tube length shared with the product page.
+                const visible = visibleFraction * part.image.height;
                 const clipId = `${titleId}-${part.slot}-foot`;
                 return <g key={`${part.slot}-${part.componentId ?? ""}-${part.image.url}:${attempt(part.image.url)}`} transform={layerTransform(transform, part)}>
                     <defs><clipPath id={clipId} clipPathUnits="userSpaceOnUse"><rect x="0" y="0" width={part.image.width} height={visible} /></clipPath></defs>
-                    <image href={layerHref(part.image.url, thumbnail ? 640 : 1200)} width={part.image.width} height={part.image.height} x="0" y="0" clipPath={`url(#${clipId})`}
-                        style={{ mixBlendMode: blendsIntoGlass(config, part, stage, splitDropper) ? "multiply" : undefined }}
+                    <image href={layerHref(part.image.url)} width={part.image.width} height={part.image.height} x="0" y="0" clipPath={`url(#${clipId})`}
+                        style={{ ...transmission, opacity: part.opacity, clipPath: bostonDropperCutout(part.image.url), mixBlendMode: part.blendMode ?? (blendsIntoGlass(config, part, stage, splitDropper) ? "multiply" : undefined) }}
                         onLoad={markLoaded} onError={() => onLayerError(part.image.url)} data-builder-layer={part.slot} />
                 </g>;
             }
-            return <image key={`${part.slot}-${part.componentId ?? ""}-${part.image.url}:${attempt(part.image.url)}`} href={layerHref(part.image.url, thumbnail ? 640 : 1200)} width={part.image.width} height={part.image.height} transform={layerTransform(transform, part)}
-                x="0" y="0" style={{ mixBlendMode: blendsIntoGlass(config, part, stage, splitDropper) || part.image.url.startsWith("/images/bottle-builder/rollers/") ? "multiply" : undefined }}
+            return <image key={`${part.slot}-${part.componentId ?? ""}-${part.image.url}:${attempt(part.image.url)}`} href={layerHref(part.image.url)} width={part.image.width} height={part.image.height} transform={layerTransform(transform, part)}
+                x="0" y="0" style={{ ...transmission, opacity: part.opacity, clipPath: bostonDropperCutout(part.image.url), mixBlendMode: part.blendMode ?? (blendsIntoGlass(config, part, stage, splitDropper) || part.image.url.startsWith("/images/bottle-builder/rollers/") ? "multiply" : undefined) }}
                 onLoad={markLoaded} onError={() => onLayerError(part.image.url)} data-builder-layer={part.slot} />;
         })}
 

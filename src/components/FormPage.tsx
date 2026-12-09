@@ -57,6 +57,7 @@ export default function FormPage({ formType, title, subtitle, fields }: FormPage
     });
     const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
     const [errorMsg, setErrorMsg] = useState("");
+    const [honeypot, setHoneypot] = useState("");
     const [rfqLineItems, setRfqLineItems] = useState<RfqLineItem[]>([]);
     const hasQuoteContext = formType === "quote" && !!(values.products || values.quantities);
 
@@ -162,6 +163,7 @@ export default function FormPage({ formType, title, subtitle, fields }: FormPage
                 quantities: values.quantities || structuredQuantities || undefined,
                 rfqLineItems: rfqLineItems.length > 0 ? rfqLineItems : undefined,
                 source: "website",
+                honeypot: honeypot || undefined,
             });
             setStatus("success");
         } catch (err) {
@@ -319,6 +321,20 @@ export default function FormPage({ formType, title, subtitle, fields }: FormPage
                     ) : (
                         fields.map(renderField)
                     )}
+
+                    {/* Hidden honeypot field — bots fill it, humans never see it. */}
+                    <div aria-hidden="true" className="hidden">
+                        <label htmlFor={`${formType}-website`}>Website</label>
+                        <input
+                            id={`${formType}-website`}
+                            name="website"
+                            type="text"
+                            tabIndex={-1}
+                            autoComplete="off"
+                            value={honeypot}
+                            onChange={(e) => setHoneypot(e.target.value)}
+                        />
+                    </div>
 
                     {status === "error" && errorMsg && (
                         <div className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">

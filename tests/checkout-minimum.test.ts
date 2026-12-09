@@ -93,4 +93,16 @@ describe("checkout server minimum", () => {
         });
         expect(mocks.anonymous).not.toHaveBeenCalled();
     });
+    it("blocks checkout with 422 when Shopify inventory clamping drops the order below $50", async () => {
+        mocks.direct.mockResolvedValue([
+            { variantId: "1", sku: "GB-SPR-CLR-3ML-BLK", available: true, price: "0.37", maxOrderableQuantity: 50 },
+        ]);
+        const response = await request([{ sku: "GB-SPR-CLR-3ML-BLK", shopifyVariantId: "1", quantity: 144 }]);
+        expect(response.status).toBe(422);
+        const body = await response.json();
+        expect(body.code).toBe("ORDER_MINIMUM");
+        expect(body.subtotal).toBe(18.5);
+        expect(body.error).toContain("Only 50 of GB-SPR-CLR-3ML-BLK currently in stock");
+        expect(mocks.anonymous).not.toHaveBeenCalled();
+    });
 });

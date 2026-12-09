@@ -82,6 +82,19 @@ const VARIANTS: ProductVariant[] = [
 ];
 
 describe("picks", () => {
+    it("keeps Boston dropper bulb and trim combinations as distinct exact SKU selections", () => {
+        const rows = [
+            variant({ family: "Boston Round", applicator: "Dropper", color: "Amber", capColor: "White", websiteSku: "GBBstnAmb15mlWhtDropper", graceSku: "white" }),
+            variant({ family: "Boston Round", applicator: "Dropper", color: "Amber", capColor: "White", websiteSku: "GBBstnAmb15mlWhtDropperGlTrim", graceSku: "white-gold" }),
+            variant({ family: "Boston Round", applicator: "Dropper", color: "Amber", capColor: "White", websiteSku: "GBBstnAmb15mlWhtDropperSlTrim", graceSku: "white-silver" }),
+        ];
+        expect(capOptions(rows, null).map(option => option.id)).toEqual(["white", "white-shiny-gold-trim", "white-shiny-silver-trim"]);
+        for (const row of rows) {
+            const picks = derivePicks(rows, { primaryWebsiteSku: rows[0].websiteSku, primaryGraceSku: rows[0].graceSku }, { sku: row.websiteSku });
+            expect(resolveVariant(rows, picks)?.websiteSku).toBe(row.websiteSku);
+        }
+    });
+
     it("offers both rollers and the caps sold for the active roller", () => {
         expect(rollerOptions(VARIANTS).map((option) => option.id)).toEqual(["metal", "plastic"]);
         expect(capOptions(VARIANTS, "metal").map((option) => option.name)).toEqual(["Black with Dots", "Matte Copper", "Shiny Black"]);
@@ -183,9 +196,9 @@ describe("copy", () => {
         expect(variantTitle("9 ml Clear Cylinder Bottle", null)).toBe("9 ml Clear Cylinder Bottle");
     });
 
-    it("reads stock and case pack for the status line", () => {
-        expect(statusLine(VARIANTS[0])).toEqual({ inStock: true, text: "In stock · ships in 1–3 business days · 724 per case" });
-        expect(statusLine(VARIANTS[4]).text).toBe("Out of stock · 724 per case");
+    it("reads stock for the status line, without the case count", () => {
+        expect(statusLine(VARIANTS[0])).toEqual({ inStock: true, text: "In stock · ships in 1–3 business days" });
+        expect(statusLine(VARIANTS[4])).toEqual({ inStock: false, text: "Out of stock" });
     });
 
     it("prices the active break", () => {
@@ -197,6 +210,15 @@ describe("copy", () => {
 });
 
 describe("exploded callouts (render only what the field holds)", () => {
+    it.each([28, 50])("describes the %s ml 16 mm roller as fitting over the rim", capacityMl => {
+        const rows = callouts(variant({ websiteSku: "roller16", graceSku: "roller16", family: "Cylinder", capacityMl, neckThreadSize: "16mm", applicator: "Metal Roller Ball" }), "Black");
+        expect(rows.find(row => row.key === "fitment")?.line2).toBe("Fits over the 16mm rim");
+    });
+
+    it("describes the reducer as a press-fit insert rather than a threaded closure", () => {
+        const rows = callouts(variant({ websiteSku: "GBElg60RdcrShnGl", graceSku: "GB-ELG-CLR-60ML-RDC-SGLD", applicator: "Reducer", neckThreadSize: "18-415" }), "Shiny Gold");
+        expect(rows.find(row => row.key === "fitment")?.line2).toBe("Press-fit into 18-415 neck");
+    });
     it("names cap, fitment, neck and body from the SKU", () => {
         const rows = callouts(VARIANTS[0], "Black with Dots");
         expect(rows.map((row) => row.key)).toEqual(["cap", "fitment", "neck", "body"]);

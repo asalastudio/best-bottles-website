@@ -1,7 +1,9 @@
+import { storefrontFamily, withStorefrontFamily } from "./products/storefront-family";
 import { getShopCollection } from "./shopCollections";
 import type { ConvexHttpClient } from "convex/browser";
 import { createResilientConvexHttpClient } from "@/lib/convexServerClient";
 import { unstable_cache } from "next/cache";
+import { collectCatalogHeroes } from "@/lib/products/catalog-heroes.server";
 import { api } from "../../convex/_generated/api";
 import {
     buildCatalogSearchResult,
@@ -48,7 +50,7 @@ export function sanitizeCatalogResult(result: CatalogSearchResultShape): Catalog
     const visibleIds = new Set(items.map((group) => group._id));
     return {
         ...result,
-        items,
+        items: items.map(withStorefrontFamily),
         // Facets describe the complete filtered catalog, not the current page.
         // Rebuilding them from `items` collapses Refine to the first 24 cards.
         facets: result.facets,
@@ -160,7 +162,7 @@ export function normalizeCatalogSearchArgs(args: CatalogSearchArgs): CatalogSear
             collection: typeof filters.collection === "string" ? filters.collection : null,
             applicators: asStringArray(filters.applicators) as CatalogFilters["applicators"],
             rollerMaterials: normalizeRollerMaterials(asStringArray(filters.rollerMaterials)),
-            families: asStringArray(filters.families),
+            families: [...new Set(asStringArray(filters.families).map(storefrontFamily))],
             colors: asStringArray(filters.colors),
             capacities: asStringArray(filters.capacities),
             neckThreadSizes: asStringArray(filters.neckThreadSizes),
@@ -175,13 +177,24 @@ export function normalizeCatalogSearchArgs(args: CatalogSearchArgs): CatalogSear
     };
 }
 
+/**
+ * A result that is sent to the browser carries the catalog hero rows for the
+ * SKUs it lists, so the browser resolves each card's hero exactly as the server
+ * does without shipping the hero tables (catalog-heroes.server.ts). Server-only
+ * uses (Grace tools, the portal and team line items) read the full tables.
+ */
+export function withCatalogHeroes<T extends CatalogSearchResultShape>(result: T): T {
+    return { ...result, catalogHeroes: collectCatalogHeroes(result) };
+}
+
 export async function searchCatalogServer(args: CatalogSearchArgs): Promise<CatalogSearchResultShape> {
     const normalizedArgs = normalizeCatalogSearchArgs(args);
     const convex = getCatalogConvexClient();
     const { shopCollection, ...backendFilters } = normalizedArgs.filters;
     // Shop collections and product types that span several stored categories
     // ("jars", "packaging-more") are matched in memory; Convex takes one exact category.
-    const inMemoryOnly = Boolean(shopCollection) || isMultiCategoryValue(normalizedArgs.filters.category);
+    const inMemoryOnly = Boolean(shopCollection) || isMultiCategoryValue(normalizedArgs.filters.category)
+        || normalizedArgs.filters.families.includes("Cylinder");
     if (!inMemoryOnly) try {
         const snapshotPromise = getCatalogVisibilitySnapshot();
         // "Specialty" stands for every non-standard neck; Convex matches exact stored values.

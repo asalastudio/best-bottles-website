@@ -15,6 +15,7 @@ import cobaltRollerMedia from "./rollers-cobalt.generated.json";
 import { resolveChargedUnitPrice } from "@/lib/volumePricing";
 import type { PartBox, RegisterKitMeta } from "@/lib/register/stage-kit";
 import type { DetachedLook } from "@/lib/products/kit-frame";
+import type { PdpGlassSizing } from "@/lib/products/pdp-stage-frame";
 
 type MatrixRow = FunctionReturnType<typeof api.matrix.getFamilyRows>["rows"][number];
 export type CatalogRow = Omit<MatrixRow, "resolution"> & {
@@ -23,9 +24,12 @@ export type CatalogRow = Omit<MatrixRow, "resolution"> & {
 };
 type PublishedKit = NonNullable<FunctionReturnType<typeof api.productKits.forSku>>;
 /** A published kit layer (a full-canvas image), or a register part standing in its own box on the canvas (src/lib/register/stage-kit.ts). */
-export type BuilderPart = PublishedKit["parts"][number] & { box?: PartBox | null; componentId?: string | null; detached?: DetachedLook | null };
+export type BuilderPart = PublishedKit["parts"][number] & { opacity?: number; blendMode?: "multiply"; trimBottomPct?: number; views?: Array<"sidecar" | "capon" | "exploded">; box?: PartBox | null; componentId?: string | null; detached?: DetachedLook | null };
 /** A published per-SKU kit, or one composed from the component register (`register` set): one plate per glass, shared component layers, one datum per body. */
-export type BuilderKit = Omit<PublishedKit, "parts"> & { parts: BuilderPart[]; register?: RegisterKitMeta | null };
+export type BuilderKit = Omit<PublishedKit, "parts"> & { parts: BuilderPart[]; register?: RegisterKitMeta | null; glassSizing?: PdpGlassSizing;
+    /** Every part with its views, as the product page draws them, when the assembled `parts` dropped some
+     * (an EXPLODED-only complete roller insert). Only the finished-bottle views read it. */
+    viewParts?: BuilderPart[] };
 export type BuilderConfiguration = {
     id: string;
     bodyId: string;
@@ -165,6 +169,16 @@ export function compatibleFinishComponent(row: CatalogRow) {
     const words = (value: string) => value.toLowerCase().split(/[^a-z]+/).filter(Boolean);
     const refines = Boolean(stated && finish && stated !== finish && words(finish).every(word => words(stated).includes(word)));
     if (!exact && !matches.length && refines) matches = eligible.filter(part => finishOf(part) === stated);
+    // A bare shorthand finish ("Gl" = "Gold") that several caps share ("Shiny Gold", "Matte Gold"): the row's own
+    // catalogue name settles it ("…with plastic roller ball plug and shiny gold cap"). Only a finish the name states
+    // in full and that adds to the shorthand; never one that contradicts it (amber Boston roll-ons, 2026-11-20).
+    if (!exact && !matches.length && finish) {
+        const named = (row.itemName ?? "").toLowerCase();
+        const candidates = [...new Set(eligible.map(finishOf).filter((label): label is string => typeof label === "string"
+            && label !== finish && words(finish).every(word => words(label).includes(word))
+            && new RegExp(`\\b${label.toLowerCase().replace(/[^a-z]+/g, "\\s+")}\\b`).test(named)))];
+        if (candidates.length === 1) matches = eligible.filter(part => finishOf(part) === candidates[0]);
+    }
     // Droppers carry no finish token: pair the bulb colour, trim and size named in both SKUs
     // (GBBstn2ozBlkDrprShnGlTrim ↔ Drp20-4002ozShnGlTrimBlkBulb).
     if (!exact && !matches.length && kind === "Dropper") {
@@ -226,11 +240,10 @@ export function assessBuilderConfiguration(row: CatalogRow, kit: BuilderKit | nu
  * loose component on top of an assembly that already includes that component.
  */
 export function isBuilderCandidate(row: CatalogRow): boolean {
-    // These complete assemblies remain catalog/PDP products. The chooser
-    // excludes the small sprays and 16 mm jumbo rollers (Jordan, 2026-09-22).
-    // Keep the separate standard 50 ml / 18-415 Cylinder available.
-    if (row.family === "Cylinder" && ((row.capacityMl === 3.3 || row.capacityMl === 4)
-        || ([28, 50].includes(row.capacityMl ?? 0) && row.neckThreadSize === "16mm"))) return false;
+    // Every Cylinder master bottle builds, the 3.3/4 ml sprays and the 16 mm
+    // jumbo rollers included (Jordan, 2026-11-07, reversing 2026-09-22): their
+    // approved master kits draw them, and a roll-on PDP's "Start building" must
+    // land on its own bottle instead of "not currently available in the builder".
     return (row.resolution !== "unknown" || Boolean(catalogIncludedAssembly(row)))
         && !/__RETIRED__/i.test(row.websiteSku ?? "")
         && Boolean(compatibleFinishComponent(row))
@@ -245,7 +258,9 @@ export function isBuilderCandidate(row: CatalogRow): boolean {
 /** A capSplit body may include its mechanism. Reuse a validated identical bare
  * bottle only for the body stage; retain the exact kit for fitment and completion. */
 export function configurationFromRow(row: CatalogRow, kit: BuilderKit | null, preview?: BuilderConfiguration): BuilderConfiguration | null {
-    if (!isBuilderCandidate(row) || !kit || kit.conflicts.length
+    // The approved 28 ml jumbo kits are register-shaped and carry no `conflicts`;
+    // reading `.length` on it threw and took the whole Cylinder builder down.
+    if (!isBuilderCandidate(row) || !kit || kit.conflicts?.length
         || (kit.sku !== row.websiteSku && kit.sku !== row.graceSku)) return null;
     const app = catalogIncludedAssembly(row)?.fitment ?? row.applicator?.trim();
     const capOnly = app === "Cap/Closure" || ((!app || app === "N/A") && /\bcap\b/i.test(row.itemName ?? ""));
@@ -323,6 +338,13 @@ export function catalogConfigurationFromRow(row: CatalogRow, kit: BuilderKit | n
     const finishComponent = compatibleFinishComponent(row)!;
     let closure = included?.finish ?? name.variantLabel ?? row.capColor?.trim() ?? "Standard finish";
     if (row.reviewedComponentCorrections?.some(c => c.reviewCaseId === row.websiteSku)) closure = getFinishFromWebsiteSku(finishComponent.websiteSku)?.label ?? finishComponent.name;
+    // When the cap was matched by refining a shorthand finish (the SKU's "Gl" = "Gold", settled as Shiny Gold by
+    // the row's name), say the cap's own finish: "Tall Shiny Gold Cap", never a vaguer "Tall Gold Cap".
+    const rowFinish = getFinishFromWebsiteSku(row.websiteSku)?.label;
+    const capFinish = getFinishFromWebsiteSku(finishComponent.websiteSku)?.label;
+    const finishWords = (value: string) => value.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+    if (rowFinish && capFinish && rowFinish !== capFinish && finishWords(rowFinish).every(word => finishWords(capFinish).includes(word))
+        && closure.includes(rowFinish) && !closure.includes(capFinish)) closure = closure.replace(rowFinish, capFinish);
     // Tall or short is the listed cap's own name ("Tall Matt Silver caps" vs
     // "Short Matt Silver caps"); the row's capStyle says Tall on both Diva 46 reducers.
     const capName = finishComponent.name;

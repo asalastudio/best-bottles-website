@@ -47,7 +47,17 @@ export function PdpOrderLines({
         <div className={styles.order} data-testid="pdp-order-lines" aria-live="polite">
             <div className={styles.orderHead}>
                 <span>In this order · {lines.length}</span>
-                <span>{formatPrice(total)}</span>
+                <span className="flex items-center gap-3">
+                    <span>{formatPrice(total)}</span>
+                    <button
+                        type="button"
+                        onClick={() => window.dispatchEvent(new CustomEvent("open-cart-drawer"))}
+                        className="underline underline-offset-2 hover:text-muted-gold transition-colors cursor-pointer"
+                        data-testid="pdp-order-view-cart"
+                    >
+                        View cart
+                    </button>
+                </span>
             </div>
             {lines.map((line) => (
                 <div key={line.key} className={styles.orderLine} data-testid="pdp-order-line">
@@ -153,14 +163,14 @@ function StripWell({ entries, mobile }: { entries: StripEntry[]; mobile: boolean
     const height = wellHeight(entries.length, mobile);
     const scale = sharedScale(entries, height);
     return (
-        <div className={styles.tileWell} data-align="baseline" data-many={entries.length > 3 ? "true" : undefined}>
+        <div className={styles.tileWell} data-align="baseline" data-entry-count={entries.length} data-many={entries.length > 3 ? "true" : undefined}>
             {entries.map(({ key, kit, parts }) => <PdpKitStackImage key={key} parts={parts} canvas={kit.canvas} height={height} fit={{ scale }} />)}
         </div>
     );
 }
 
 export function PdpBuildStrip({
-    capacityLabel, glassLabel, neck, bodyKit, groupKits = [], fitmentKits = [], capKits, href,
+    capacityLabel, glassLabel, neck, bodyKit, groupKits = [], fitmentKits = [], capKits, href, productPageOnly = false,
 }: {
     capacityLabel: string;
     glassLabel: string;
@@ -173,6 +183,7 @@ export function PdpBuildStrip({
     /** One kit per cap finish on this page, in the rail's order. */
     capKits: KitLike[];
     href: string;
+    productPageOnly?: boolean;
 }) {
     const mobile = useIsPdpMobile();
     const body = bodyPart(bodyKit);
@@ -181,26 +192,40 @@ export function PdpBuildStrip({
     // fitment and its overcap the cap, in the head's finish (a matte black sprayer comes with the matte
     // black overcap); a roller is the fitment and its roll-on caps the caps.
     const mechanism = capKits.some(hasMechanism);
+    const reducer = capKits.some(kit => kit.parts.some(part => part.slot === "reducer"));
+    const integratedDropper = capKits.some(kit => /^GBCyl25Drp(?:Cu|Gl|Sl)$/.test(kit.sku ?? "")
+        || (kit.register?.bodyId === "elegant-60ml-18-415" && kit.parts.some(part => part.slot === "pipette")
+            && kit.parts.some(part => part.slot === "fitment")));
     const pump = capKits.some((kit) => kit.parts.some((part) => part.slot === "pump"));
     const ownCaps = distinct(capKits.map((kit) => stripEntry(kit, closureParts(kit))));
     const rollerKits = [...groupKits, ...fitmentKits].filter((kit) => !hasMechanism(kit));
-    const fitments = mechanism
+    const fitments = integratedDropper ? [] : reducer
+        ? distinct(capKits.map(kit => stripEntry(kit, [fitmentPart(kit)])))
+        : mechanism
         ? ownCaps
         : distinct([
             ...fitmentKits.filter(hasMechanism).slice(0, 1).map((kit) => stripEntry(kit, closureParts(kit))),
             ...rollerKits.map((kit) => stripEntry(kit, [fitmentPart(kit)])),
         ]);
     const caps = mechanism
-        ? distinct(capKits.map((kit) => stripEntry(kit, [overcapPart(kit)])))
+        ? distinct(capKits.map((kit) => {
+            const part = overcapPart(kit);
+            // Deduplicate the empty master, not separate seated photographs
+            // whose URLs differ because a different finish is inside the cover.
+            return stripEntry(kit, [part?.detached ? { ...part, ...part.detached } : part]);
+        }))
         : distinct([...ownCaps, ...fitmentKits.filter((kit) => !hasMechanism(kit)).map((kit) => stripEntry(kit, closureParts(kit)))]);
+    const sharedClearOvercap = mechanism && caps.length === 1 && caps[0].parts.some(part => part.detached);
+    const capOnly = !integratedDropper && !mechanism && !reducer && fitments.length === 0 && caps.length > 0;
+    const rollersOnly = fitments.length > 0 && fitments.every(entry => entry.parts.every(part => part.slot === "roller"));
     const headName = pump ? "Lotion pump" : "Fine mist sprayer";
     return (
         <section className={styles.build} aria-labelledby="pdp-build-title" data-testid="pdp-build-strip">
             <div className={styles.buildHead}>
-                <h2 id="pdp-build-title" className={styles.buildTitle}>BUILD YOUR BOTTLE.</h2>
-                <span className={styles.buildLine}>Start from this {capacityLabel}. Three steps.</span>
+                <h2 id="pdp-build-title" className={styles.buildTitle}>{productPageOnly ? "YOUR BOTTLE COMPONENTS." : "BUILD YOUR BOTTLE."}</h2>
+                <span className={styles.buildLine}>{productPageOnly ? "Choose your sprayer above. Clear overcap included." : `Start from this ${capacityLabel}. ${capOnly ? "Two" : "Three"} steps.`}</span>
             </div>
-            <div className={styles.buildGrid}>
+            <div className={styles.buildGrid} data-components={capOnly ? "2" : undefined}>
                 <div className={styles.tile}>
                     <span className={styles.tileNumber}>01</span>
                     <div className={styles.tileWell}>
@@ -209,29 +234,33 @@ export function PdpBuildStrip({
                     <span className={styles.tileTitle}>Shape &amp; size</span>
                     <span className={styles.tileBody}>{glassLabel} {capacityLabel}, pre-selected.</span>
                 </div>
-                <div className={styles.tile} data-testid="pdp-build-fitment">
+                {!capOnly && <div className={styles.tile} data-testid="pdp-build-fitment">
                     <span className={styles.tileNumber}>02</span>
                     <StripWell entries={fitments} mobile={mobile} />
                     <span className={styles.tileTitle}>Fitment</span>
                     <span className={styles.tileBody}>
-                        {mechanism
+                        {integratedDropper ? null : reducer
+                            ? `Orifice reducer${neck ? ` for the ${neck} neck` : ""}. Stays seated when the cap is removed.`
+                            : mechanism
                             ? `${headName}${neck ? ` for the ${neck} neck` : ""}, in ${fitments.length} finish${fitments.length === 1 ? "" : "es"}.`
+                            : rollersOnly
+                            ? `${fitments.length === 2 ? "Metal and plastic roller balls" : "Roller ball"}${neck ? ` for the ${neck} neck` : ""}.`
                             : `Roller, spray, dropper or pump${neck ? ` for the ${neck} neck` : ""}.`}
                     </span>
-                </div>
+                </div>}
                 <div className={styles.tile} data-testid="pdp-build-cap">
-                    <span className={styles.tileNumber}>03</span>
+                    <span className={styles.tileNumber}>{capOnly ? "02" : "03"}</span>
                     <StripWell entries={caps} mobile={mobile} />
                     <span className={styles.tileTitle}>{mechanism ? "Overcap" : "Cap"}</span>
                     <span className={styles.tileBody}>
-                        {mechanism ? `Comes in the ${pump ? "pump's" : "sprayer's"} finish.` : `${caps.length} finishes. Every cap shown fits.`}
+                        {sharedClearOvercap ? "One clear overcap, included with every finish." : mechanism ? `Comes in the ${pump ? "pump's" : "sprayer's"} finish.` : `${caps.length} ${caps.length === 1 ? "finish" : "finishes"}. Every cap shown fits.`}
                     </span>
                 </div>
                 <div className={styles.tileCta}>
                     <div className={styles.tileCtaText}>
-                        <span className={styles.tileCtaTitle}>Your vision.<br />Our expertise.</span>
+                        <span className={styles.tileCtaTitle}>{productPageOnly ? <>Choose your<br />sprayer finish.</> : <>Your vision.<br />Our expertise.</>}</span>
                         <span className={styles.tileBody}>Sold assembled, from one piece.</span>
-                        <LocaleLink href={href} className={styles.blackButton} data-testid="pdp-build-cta">Start building →</LocaleLink>
+                        {productPageOnly ? <a href="#product-canvas" className={styles.blackButton} data-testid="pdp-configure-cta">Choose sprayer above ↑</a> : <LocaleLink href={href} className={styles.blackButton} data-testid="pdp-build-cta">Start building →</LocaleLink>}
                     </div>
                     {body && bodyKit ? <PdpKitPartImage part={body} canvas={bodyKit.canvas} height={130} className={styles.tileKit} /> : null}
                 </div>

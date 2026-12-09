@@ -1,9 +1,12 @@
-@import "tailwindcss";
+/* Scan application source, not local Blender renders and audit archives. */
+@import "tailwindcss" source("../");
 
 /* ── shadcn/ui radius token (used by shadcn components) ─────────────────── */
 :root {
   --radius: 0.375rem;
-  --mobile-tab-bar-height: calc(3.5rem + 1px); /* 56px rail + 1px top border */
+  /* 2026-11-04 (Jordan): no app-style bottom tab bar on the mobile web; the header carries menu, search, account
+     and cart, as e-commerce sites do. The variables stay so fixed bars still clear the home indicator. */
+  --mobile-tab-bar-height: 0px;
   --mobile-tab-bar-clearance: calc(var(--mobile-tab-bar-height) + env(safe-area-inset-bottom, 0px));
 }
 
@@ -221,6 +224,17 @@ img.app-wordmark {
     text-transform: none;
     letter-spacing: 0;
     line-height: 1.55;
+  }
+}
+
+/* Keyboard focus is visible everywhere, in the brand's darker gold (--color-gold-dim, 4.3:1 on bone).
+   Only :focus-visible, so a mouse click on a button draws nothing; a text field shows it on any focus,
+   as every accessible form does. A component that draws its own ring keeps it: utilities such as
+   focus-visible:outline-none or focus-visible:ring-* sit in a later layer and win. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-gold-dim);
+    outline-offset: 2px;
   }
 }
 
@@ -861,6 +875,8 @@ img.app-wordmark {
   .builder-mobile-brand :focus-visible { outline: 3px solid #80602e; outline-offset: 2px; }
   main[data-builder-page] { padding-top: 0; }
   main[data-builder-page] [data-bottle-builder] { visibility: hidden; }
+  /* The family screen is one layout for every width; only the steps after it switch to the mobile builder. */
+  main[data-builder-page] [data-bottle-builder][data-family-screen] { visibility: visible; }
   body:has([data-mobile-builder]) { scroll-padding-bottom: 96px; }
 }
 
@@ -869,3 +885,11 @@ img.app-wordmark {
   body:has([data-mobile-builder]) footer .grid > * { min-width: 0; overflow-wrap: anywhere; }
 }
 
+
+/* Phone homepage (2026-11-04): Ask Grace floats above the sticky Shop / Build bar instead of covering it. */
+@media (max-width: 640px) {
+  body:has([data-scene="diva-circle-stone"]) [data-grace-launcher] { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Phone menu open: the floating Grace launcher steps aside (2026-11-04). */
+html[data-shop-menu="open"] [data-grace-launcher]{display:none !important}

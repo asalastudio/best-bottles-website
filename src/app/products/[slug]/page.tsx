@@ -1,4 +1,6 @@
 import { readKitPilot } from "../../../../scripts/asset-ledger/kit-pilot.mjs";
+import { approvedComponentKits, withCylinderProductGlass } from "@/lib/paper-doll/approved-component-kits";
+import { withStorefrontFamily, sourceFamilyForProduct } from "@/lib/products/storefront-family";
 import { localPdpComponentKits } from "@/lib/paper-doll/local-component-kits";
 import { hasCatalogSourceHold } from "@/lib/products/catalog-listing-visibility";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -16,6 +18,7 @@ import { sanityFetch } from "@/sanity/lib/live";
 import SanityLiveVisualEditing from "@/components/SanityLiveVisualEditing";
 import Footer from "@/components/Footer";
 import { SITE_NAME, SITE_URL, buildBreadcrumbJsonLd, buildProductJsonLd } from "@/lib/seo";
+import { pageAlternates } from "@/i18n/metadata";
 import { chooseCanonicalProductDescription } from "@/lib/canonicalProduct";
 import { getCustomerFacingProductName } from "@/lib/products/customer-facing-names";
 import { getLegacyProductRouteOverride } from "@/lib/products/legacy-product-route-overrides";
@@ -26,7 +29,7 @@ import { filterVariantsForGroupIntent } from "@/lib/products/group-variant-inten
 import type { PdpBlock } from "@/components/PdpBlocks";
 import { loadPlatesForVariants } from "@/lib/paper-doll/plates";
 import { atomizerVariantCardName, isVariantCardFamily, withReleasedHeroStages } from "@/lib/products/variant-cards";
-import { getReleasedCatalogHero } from "@/lib/products/catalog-heroes";
+import { collectCatalogHeroes, getReleasedCatalogHero } from "@/lib/products/catalog-heroes.server";
 import { headers } from "next/headers";
 import { readCompletion } from "../../../../scripts/asset-ledger/plate-completion.mjs";
 import { localBostonPreview, previewPlates } from "../../../../scripts/asset-ledger/product-preview.mjs";
@@ -35,6 +38,8 @@ import {
     type FocusedPdpRelations,
 } from "@/lib/products/pdp-relations";
 import PdpRedesignPage, { type PdpRedesignPayload } from "@/components/pdp/PdpRedesignPage";
+import { CYLINDER28_CLEAR_TWIN, frostedFromClearKit } from "@/lib/products/pdp-redesign/cylinder28-frosted";
+import { RECTANGLE_APPLICATOR_SLUG } from "@/lib/products/rectangle-applicator";
 import { parseProductSlug } from "@/lib/products/group-variant-intent";
 import { resolveItemDescriptions } from "@/lib/products/item-description/resolve";
 import { collectionDescription, collectionFor, derivePicks, pageOptionLabel, resolveVariant, variantTitle, type SiblingGlassGroup } from "@/lib/products/pdp-redesign/model";
@@ -43,6 +48,10 @@ import type { KitLike } from "@/lib/products/pdp-redesign/stage";
 import { loadRegisterKits } from "@/lib/register/load";
 import { loadGlassStageEnvelopes } from "@/lib/register/stage-envelopes";
 import { isSoldOutStockStatus } from "@/lib/checkout";
+import { cache } from "react";
+import { preconnect, preload } from "react-dom";
+import { pdpHeroImagePreloads } from "@/lib/products/pdp-image-preloads";
+import { collectDisplayDerivatives } from "@/lib/products/display-derivative.server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -66,14 +75,18 @@ function isPreferredProductImageUrl(value: string | null | undefined): boolean {
     return isShopifyCdnImageUrl(value) && !isLegacyBestBottlesImageUrl(value);
 }
 
-async function getProductData(slug: string): Promise<ProductGroupPayload | null> {
+// Metadata and the page share one live read within this request. No price,
+// stock or customer data is cached across requests.
+const getProductData = cache(async (slug: string): Promise<ProductGroupPayload | null> => {
     const data = await getConvexClient().query(api.products.getProductGroup, { slug }) as ProductGroupPayload | null;
     if (!data) return null;
     return {
         ...data,
+        group: { ...withStorefrontFamily(data.group), ...(slug === RECTANGLE_APPLICATOR_SLUG
+            ? { displayName: "9 ml Rectangle Applicator Bottle", primaryWebsiteSku: "GBSQSTClear", primaryGraceSku: "GB-RCT-CLR-9ML-T-02" } : {}) },
         variants: filterVariantsForGroupIntent(slug, filterVariantsForProductGroup(data.group, data.variants)),
     };
-}
+});
 
 function getPrimaryVariant(data: ProductGroupPayload | null): ProductVariant | null {
     if (!data) return null;
@@ -82,9 +95,9 @@ function getPrimaryVariant(data: ProductGroupPayload | null): ProductVariant | n
 
 async function getSiblingGroups(data: ProductGroupPayload | null, activeSlug: string): Promise<SiblingGroup[]> {
     const group = data?.group;
-    if (!group) return [];
+    if (!group || activeSlug.startsWith("pillar-9ml-")) return [];
     return await getConvexClient().query(api.products.getSiblingGroups, {
-        family: group.family,
+        family: sourceFamilyForProduct(activeSlug, group.family),
         capacityMl: group.capacityMl ?? 0,
         excludeSlug: activeSlug,
         neckThreadSize: group.neckThreadSize ?? undefined,
@@ -153,14 +166,72 @@ function redesignApplies(slug: string, data: ProductGroupPayload): boolean {
 
 /** The fitment groups a cap-only glass is also sold as, in the strip's order (spray, then roller). */
 const STRIP_FITMENT_CLOSURES = ["finemist", "rollon"] as const;
+/** Fitment groups the strip finds under another slug (Jordan, 4 Nov 2026: the Pillar "is missing all the fitments"):
+ * - the Pillar sprayers kept "17-415" in their slug when the neck was corrected to 13-415
+ *   (scripts/catalog-corrections/2026-09-25-pillar-spray-neck.mjs), so `${slug}-finemist` missed them. */
+const STRIP_FITMENT_SLUG_ALIASES: Readonly<Record<string, string>> = {
+    "pillar-9ml-clear-13-415-finemist": "pillar-9ml-clear-17-415-finemist",
+};
+const stripFitmentSlug = (slug: string) => STRIP_FITMENT_SLUG_ALIASES[slug] ?? slug;
 
+/**
+ * A variant as the browser receives it. `products.getProductGroup` returns whole product documents;
+ * their `components` arrays (the bundled sprayer, cap and dip-tube records) are 60 to 70 percent of a
+ * group's bytes and no browser code reads them. The server keeps the full rows for compatibility,
+ * descriptions and JSON-LD; only what is serialised into the page is trimmed. A projected Convex
+ * query would also trim the Convex read, but needs a function deploy, so it is left for the
+ * schema/index PR.
+ */
+function forBrowser<T extends object>(variants: readonly T[]): T[] {
+    return variants.map((variant) => {
+        if (!("components" in variant)) return variant;
+        const copy = { ...variant } as Record<string, unknown>;
+        delete copy.components;
+        return copy as T;
+    });
+}
+
+/**
+ * The redesigned PDP's payload. It starts as soon as the group is known: the collection band and the
+ * cap-only page's fitment groups depend only on this group, so they load while the page is still
+ * reading the sibling list and plates, and the published-kit chunks load in parallel. Until 7 Nov 2026
+ * each of these waited for the step before it.
+ */
 async function loadRedesignPayload(
     data: ProductGroupPayload,
     activeSlug: string,
-    siblingGroups: SiblingGroup[],
-    platesBySku: Record<string, { image: string; imageCapOff: string | null }>,
+    siblingGroupsLoad: Promise<SiblingGroup[]>,
+    platesLoad: Promise<Record<string, { image: string; imageCapOff: string | null }>>,
+    localComponentKits: Record<string, KitLike> = {},
+    localReview: { host: string | null; flag: unknown } = { host: null, flag: undefined },
 ): Promise<PdpRedesignPayload> {
     const convex = getConvexClient();
+    const band = collectionFor(data.group);
+    const collectionLoad: Promise<PdpRedesignPayload["collection"]> = band
+        ? convex.query(api.products.getShopCollectionGroups, {})
+            .then((groups) => ({ band, description: collectionDescription(band, groups) }))
+            .catch(() => ({ band, description: band.subtitle }))
+        : Promise.resolve(null);
+    // A cap-only group has no fitment of its own: the Build Your Bottle strip's fitment tile shows this
+    // glass's sprayer and both roller inserts, and its cap tile adds the roll-on caps that come with the
+    // rollers (Jordan 2026-09-28), from every SKU of those groups.
+    const fitmentGroupsLoad = parseProductSlug(activeSlug)?.closure === null
+        ? Promise.all(STRIP_FITMENT_CLOSURES.map(async (closure) => {
+            try {
+                const wanted = `${activeSlug}-${closure}`;
+                // The group's own slug first; the alias only while that group does not exist.
+                const payload = (await convex.query(api.products.getProductGroup, { slug: wanted }) as ProductGroupPayload | null)
+                    ?? (stripFitmentSlug(wanted) !== wanted
+                        ? await convex.query(api.products.getProductGroup, { slug: stripFitmentSlug(wanted) }) as ProductGroupPayload | null
+                        : null);
+                // The intent comes from the slug asked for (spray, roller), not from the group it resolved to.
+                return payload ? filterVariantsForGroupIntent(wanted, filterVariantsForProductGroup(payload.group, payload.variants)) : [];
+            } catch {
+                return [];
+            }
+        }))
+        : null;
+    const siblingGroups = await siblingGroupsLoad;
     const siblings: SiblingGlassGroup[] = await Promise.all(siblingGroups.map(async (sibling) => {
         try {
             const payload = await convex.query(api.products.getProductGroup, { slug: sibling.slug }) as ProductGroupPayload | null;
@@ -189,80 +260,98 @@ async function loadRedesignPayload(
         ...data.variants.map((variant) => ({ websiteSku: variant.websiteSku ?? null, graceSku: variant.graceSku ?? null })),
         ...siblings.flatMap((sibling) => sibling.bodyCandidates ?? [{ websiteSku: sibling.primaryWebsiteSku ?? null, graceSku: sibling.primaryGraceSku ?? null }]),
     ].filter((pair) => pair.websiteSku || pair.graceSku);
+    const frostedSkus = pairs.flatMap((pair) => pair.websiteSku && CYLINDER28_CLEAR_TWIN[pair.websiteSku] ? [pair.websiteSku] : []);
+    for (const sku of frostedSkus) {
+        const twin = CYLINDER28_CLEAR_TWIN[sku];
+        if (!pairs.some((pair) => pair.websiteSku === twin.websiteSku)) pairs.push(twin);
+    }
     // The component register first: one body plate per glass and the component
     // library's layers, every SKU of a body on one fixed datum, so swapping a cap
     // or the glass never moves the bottle. Only the SKUs it cannot draw read
     // their published per-SKU kit.
     const kitsBySku: Record<string, KitLike | null> = {};
-    const registerKits = await loadRegisterKits(convex, pairs.map((pair) => pair.graceSku));
+    const reviewKits = { ...approvedComponentKits(), ...localComponentKits, ...localPdpComponentKits(localReview.host, localReview.flag, pairs) };
+    const reviewedKit = (pair: typeof pairs[number]) => {
+        const kit = pair.websiteSku ? reviewKits[pair.websiteSku] : null;
+        return kit?.sku === pair.websiteSku ? kit : null;
+    };
+    // Approved immutable recipes already contain the registered body/hardware.
+    // Avoid looking them up in two databases only to replace the result below.
+    const registerKits = await loadRegisterKits(convex, pairs.filter(pair => !reviewedKit(pair)).map((pair) => pair.graceSku));
     const pending: typeof pairs = [];
     for (const pair of pairs) {
-        const kit = (pair.graceSku ? registerKits[pair.graceSku] : null) ?? (pair.websiteSku ? registerKits[pair.websiteSku] : null) ?? null;
+        const kit = reviewedKit(pair) ?? (pair.graceSku ? registerKits[pair.graceSku] : null) ?? (pair.websiteSku ? registerKits[pair.websiteSku] : null) ?? null;
         if (!kit) { pending.push(pair); continue; }
         if (pair.websiteSku) kitsBySku[pair.websiteSku] = kit;
         if (pair.graceSku) kitsBySku[pair.graceSku] = kit;
     }
     // One frame per glass: the bounds every SKU of this glass needs, across all its colours and
     // closures (cached per glass), read while the published kits load.
-    const stageEnvelopesLoad = Object.keys(registerKits).length
-        ? loadGlassStageEnvelopes({ family: data.group.family, capacityMl: data.group.capacityMl ?? null })
+    const stageEnvelopesLoad = Object.keys(registerKits).length || pairs.some(pair => reviewedKit(pair)?.register)
+        ? loadGlassStageEnvelopes({ family: sourceFamilyForProduct(activeSlug, data.group.family), capacityMl: data.group.capacityMl ?? null })
         : Promise.resolve({});
-    for (let index = 0; index < pending.length; index += 50) {
+    // The cap-only page's fitment kits, resolved alongside the published kit chunks below.
+    const fitmentKitsLoad = fitmentGroupsLoad ? fitmentGroupsLoad.then(async (groups) => {
+        const found = groups.flat().filter((variant) => Boolean(variant.graceSku));
+        const unresolved = found.filter(variant => !reviewedKit(variant));
+        const kits = unresolved.length ? await loadRegisterKits(convex, unresolved.map((variant) => variant.graceSku)).catch(() => ({} as Record<string, KitLike>)) : {};
+        const resolved: KitLike[] = [];
+        for (const variant of found) {
+            const kit = (variant.websiteSku ? reviewKits[variant.websiteSku] : undefined) ?? kits[variant.graceSku] ?? (variant.websiteSku ? kits[variant.websiteSku] : undefined);
+            if (kit) resolved.push(kit as KitLike);
+        }
+        return resolved;
+    }) : Promise.resolve([] as KitLike[]);
+    // Published kits, 50 pairs per call, all calls at once; applied in chunk order as before.
+    const chunks = await Promise.all(Array.from({ length: Math.ceil(pending.length / 50) }, async (_, chunkIndex) => {
         try {
-            const chunk = await convex.query(api.productKits.forSkus, { pairs: pending.slice(index, index + 50) });
-            for (const [key, kit] of Object.entries(chunk)) {
-                kitsBySku[key] = kit as KitLike | null;
-                if (kit) {
-                    const owner = pending.find((pair) => pair.websiteSku === key || pair.graceSku === key);
-                    if (owner?.websiteSku) kitsBySku[owner.websiteSku] = kit as KitLike;
-                    if (owner?.graceSku) kitsBySku[owner.graceSku] = kit as KitLike;
-                }
-            }
+            return await convex.query(api.productKits.forSkus, { pairs: pending.slice(chunkIndex * 50, chunkIndex * 50 + 50) });
         } catch (error) {
             console.error("[pdp] kit lookup failed; rendering without layers", error);
+            return null;
         }
-    }
-
-    // A cap-only group has no fitment of its own: the Build Your Bottle strip's fitment tile shows this
-    // glass's sprayer and both roller inserts, and its cap tile adds the roll-on caps that come with the
-    // rollers (Jordan 2026-09-28), from every SKU of those groups.
-    const fitmentKits: KitLike[] = [];
-    if (parseProductSlug(activeSlug)?.closure === null) {
-        const groups = await Promise.all(STRIP_FITMENT_CLOSURES.map(async (closure) => {
-            try {
-                const payload = await convex.query(api.products.getProductGroup, { slug: `${activeSlug}-${closure}` }) as ProductGroupPayload | null;
-                return payload ? filterVariantsForGroupIntent(`${activeSlug}-${closure}`, filterVariantsForProductGroup(payload.group, payload.variants)) : [];
-            } catch {
-                return [];
+    }));
+    for (const chunk of chunks) {
+        if (!chunk) continue;
+        for (const [key, kit] of Object.entries(chunk)) {
+            kitsBySku[key] = kit as KitLike | null;
+            if (kit) {
+                const owner = pending.find((pair) => pair.websiteSku === key || pair.graceSku === key);
+                if (owner?.websiteSku) kitsBySku[owner.websiteSku] = kit as KitLike;
+                if (owner?.graceSku) kitsBySku[owner.graceSku] = kit as KitLike;
             }
-        }));
-        const found = groups.flat().filter((variant) => Boolean(variant.graceSku));
-        const kits = found.length ? await loadRegisterKits(convex, found.map((variant) => variant.graceSku)).catch(() => ({} as Record<string, KitLike>)) : {};
-        for (const variant of found) {
-            const kit = kits[variant.graceSku] ?? (variant.websiteSku ? kits[variant.websiteSku] : undefined);
-            if (kit) fitmentKits.push(kit as KitLike);
         }
     }
 
-    const band = collectionFor(data.group);
-    let collection: PdpRedesignPayload["collection"] = null;
-    if (band) {
-        try {
-            const groups = await convex.query(api.products.getShopCollectionGroups, {});
-            collection = { band, description: collectionDescription(band, groups) };
-        } catch {
-            collection = { band, description: band.subtitle };
-        }
+    // Use the same host-gated, exact-SKU local review input as the classic PDP.
+    // The loader disables candidates on Vercel; local defaults require an explicit SKU allowlist.
+    // Sibling glass thumbnails must use the same reviewed body as their product page.
+    for (const pair of pairs) {
+        const localKit = pair.websiteSku ? reviewKits[pair.websiteSku] : null;
+        if (!localKit || localKit.sku !== pair.websiteSku) continue;
+        kitsBySku[pair.websiteSku!] = localKit;
+        if (pair.graceSku) kitsBySku[pair.graceSku] = localKit;
     }
+    // The 28 ml frosted roll-on has no drawn body of its own; it wears its clear twin's kit.
+    for (const sku of frostedSkus) {
+        const frosted = frostedFromClearKit(kitsBySku[CYLINDER28_CLEAR_TWIN[sku].websiteSku], sku);
+        if (frosted && !kitsBySku[sku]) kitsBySku[sku] = frosted;
+    }
+
+    for (const [sku, kit] of Object.entries(kitsBySku)) {
+        if (kit) kitsBySku[sku] = withCylinderProductGlass(kit);
+    }
+
+    const [fitmentKits, collection, platesBySku, stageEnvelopes] = await Promise.all([fitmentKitsLoad, collectionLoad, platesLoad, stageEnvelopesLoad]);
 
     return {
         slug: activeSlug,
         group: data.group,
-        variants: data.variants,
+        variants: forBrowser(data.variants),
         siblings,
         kitsBySku,
         fitmentKits,
-        stageEnvelopes: await stageEnvelopesLoad,
+        stageEnvelopes,
         platesBySku,
         descriptions: resolveItemDescriptions(data.variants),
         collection,
@@ -334,7 +423,7 @@ export async function generateMetadata({
         title: { absolute: `${customerName} | ${SITE_NAME}` },
         description,
         ...productPageRobots(data),
-        alternates: { canonical: `${SITE_URL}/products/${activeSlug}` },
+        alternates: pageAlternates(`/products/${activeSlug}`),
         openGraph: {
             title: `${customerName} | ${SITE_NAME}`,
             description,
@@ -358,6 +447,8 @@ export default async function ProductPage({
     params: Promise<{ slug: string }>;
     searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+    // Open the shared image-CDN connection while product data is loading.
+    preconnect("https://yzy7l20k4yt6znzz.public.blob.vercel-storage.com");
     const [{ slug }, resolvedSearchParams] = await Promise.all([params, searchParams]);
     // The proxy already answers these before the page renders (a real 308 and
     // 404, src/lib/crawl/route-status.ts); these calls cover client-side
@@ -370,24 +461,50 @@ export default async function ProductPage({
     if (hasCatalogSourceHold(activeSlug)) notFound();
     const data = await getProductData(activeSlug);
     if (!data) notFound();
+    const redesigned = redesignApplies(activeSlug, data);
+    if (redesigned) {
+        const selected = resolveVariant(data.variants, derivePicks(data.variants, data.group, {
+            roller: typeof resolvedSearchParams.roller === "string" ? resolvedSearchParams.roller : null,
+            cap: typeof resolvedSearchParams.cap === "string" ? resolvedSearchParams.cap : null,
+            sku: typeof resolvedSearchParams.sku === "string" ? resolvedSearchParams.sku : null,
+        }));
+        const sku = selected?.websiteSku;
+        const kit = sku ? approvedComponentKits()[sku] ?? null : null;
+        for (const { href, ...responsive } of pdpHeroImagePreloads(kit, sku)) preload(href, { as: "image", ...responsive });
+    }
     const primaryVariant = getPrimaryVariant(data);
+    const requestHost = (await headers()).get('host');
+    const approved = approvedComponentKits();
+    const localComponentKits = { ...Object.fromEntries(data.variants.flatMap(variant => {
+        const sku = variant.websiteSku;
+        return sku && approved[sku] ? [[sku, approved[sku]]] : [];
+    })), ...localPdpComponentKits(requestHost, resolvedSearchParams.assetPreview, data.variants) };
+    const siblingGroupsLoad = getSiblingGroups(data, activeSlug);
+    // The plates for THIS group's variants, from the Convex index -- never
+    // the whole catalogue, and never a throw: a missing plate costs the
+    // customer the plate, not the page.
+    const platesLoad = loadPlatesForVariants(
+        getConvexClient(),
+        (data?.variants ?? []).flatMap((variant) => [variant.graceSku, variant.websiteSku]),
+        activeSlug,
+    );
+    // The redesigned payload starts now, alongside the reads below, instead of after them.
+    const redesignLoad = redesigned
+        ? loadRedesignPayload(data, activeSlug, siblingGroupsLoad, platesLoad, localComponentKits, { host: requestHost, flag: resolvedSearchParams.assetPreview })
+        : null;
+    // Awaited below; this only keeps an early failure from being reported as unhandled meanwhile.
+    redesignLoad?.catch(() => undefined);
     const [siblingGroups, pdpBlocks, platesBySku, relations, compatibility] = await Promise.all([
-        getSiblingGroups(data, activeSlug),
-        getPdpBlocks(activeSlug, data?.group.family),
-        // The plates for THIS group's variants, from the Convex index -- never
-        // the whole catalogue, and never a throw: a missing plate costs the
-        // customer the plate, not the page.
-        loadPlatesForVariants(
-            getConvexClient(),
-            (data?.variants ?? []).flatMap((variant) => [variant.graceSku, variant.websiteSku]),
-            activeSlug,
-        ),
-        getFocusedPdpRelations(activeSlug),
-        getPrimaryCompatibility(data),
+        siblingGroupsLoad,
+        // Only the classic page renders these editorial/discovery sections.
+        // Do not delay the redesigned hero on reads whose results it never uses.
+        redesigned ? Promise.resolve([] as PdpBlock[]) : getPdpBlocks(activeSlug, data?.group.family),
+        platesLoad,
+        redesigned ? Promise.resolve(null) : getFocusedPdpRelations(activeSlug),
+        redesigned ? Promise.resolve(null) : getPrimaryCompatibility(data),
     ]);
     const group = data?.group;
     const variant = primaryVariant;
-    const localComponentKits = localPdpComponentKits((await headers()).get('host'), resolvedSearchParams.assetPreview, data?.variants ?? []);
     const localAssetPreview = localBostonPreview(process.env.NODE_ENV, (await headers()).get('host'), resolvedSearchParams.assetPreview) && group?.family === 'Boston Round';
     const completion = localAssetPreview ? await readCompletion(process.cwd()) : null;
     const displayedPlates = localAssetPreview ? previewPlates(completion, group?._id, data?.variants ?? [], platesBySku) : platesBySku;
@@ -410,7 +527,7 @@ export default async function ProductPage({
             sku: variant.graceSku ?? variant.websiteSku,
             image: isPreferredProductImageUrl(variant.imageUrl)
                 ? variant.imageUrl ?? undefined
-                : undefined,
+                : group.heroImageUrl ?? undefined,
             url: `${SITE_URL}/products/${activeSlug}`,
             family: group.family,
             priceLow: variant.webPrice12pc ?? variant.webPrice10pc ?? variant.webPrice1pc,
@@ -429,8 +546,8 @@ export default async function ProductPage({
         ])
         : null;
 
-    if (data && redesignApplies(activeSlug, data)) {
-        const payload = await loadRedesignPayload(data, activeSlug, siblingGroups, platesBySku);
+    if (redesigned) {
+        const payload = await redesignLoad!;
         return (
             <>
                 {productJsonLd && (
@@ -445,12 +562,25 @@ export default async function ProductPage({
                         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
                     />
                 )}
-                <PdpRedesignPage {...payload} />
+                <PdpRedesignPage {...payload} displayDerivatives={collectDisplayDerivatives(payload)} catalogHeroes={collectCatalogHeroes(payload)} />
                 <Footer />
             </>
         );
     }
 
+    const classicProps = {
+        slug: activeSlug,
+        initialData: { ...data, variants: forBrowser(data.variants) },
+        initialPdpBlocks: pdpBlocks,
+        initialRelations: relations,
+        initialCompatibility: compatibility,
+        siblingGroups,
+        platesBySku: localAssetPreview ? pilot.plates : withReleasedHeroStages(group, data?.variants ?? [], platesBySku),
+        localKits: pilot.kits,
+        localComponentKits,
+        localAssetPreview,
+        localAssetVersion: completion ? `${completion.token}:${completion.revision}` : '',
+    };
     return (
         <>
             {productJsonLd && (
@@ -466,17 +596,9 @@ export default async function ProductPage({
                 />
             )}
             <ProductDetailClient
-                slug={activeSlug}
-                initialData={data}
-                initialPdpBlocks={pdpBlocks}
-                initialRelations={relations}
-                initialCompatibility={compatibility}
-                siblingGroups={siblingGroups}
-                platesBySku={localAssetPreview ? pilot.plates : withReleasedHeroStages(group, data?.variants ?? [], platesBySku)}
-                localKits={pilot.kits}
-                localComponentKits={localComponentKits}
-                localAssetPreview={localAssetPreview}
-                localAssetVersion={completion ? `${completion.token}:${completion.revision}` : ''}
+                {...classicProps}
+                displayDerivatives={collectDisplayDerivatives(classicProps)}
+                catalogHeroes={collectCatalogHeroes(classicProps)}
             />
             <SanityLiveVisualEditing />
             <Footer />

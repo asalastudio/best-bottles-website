@@ -9,7 +9,9 @@ or the site: the site keeps reading item-descriptions.json until the samples are
 
 The rules are the ones in docs/specs/pdp-item-descriptions: the locked format and its 28 Sep amendments
 (TEMPLATE.md), the mode cards, size bands and claims list (RUBRIC.md), and the titles and vocabulary
-(COPY-STRATEGY.md §2 and §3). Bottles are read through scripts/print/family_guides.py, so the website copy and
+(COPY-STRATEGY.md §2 and §3). The description itself follows Best Bottles' A + B + C structure of 2026-12-01
+(TEMPLATE.md, "Amendment 2026-12-01"): A describes the bottle, B gives the general use, C adds the occasions the
+size suits and how the bottle works. Bottles are read through scripts/print/family_guides.py, so the website copy and
 the printed catalogue use the same part and finish words.
 """
 from __future__ import annotations
@@ -73,11 +75,19 @@ OIL_MODES = {"ROLL", "POUR", "DROP", "SPLASH", "STOPPER", "DAB"}  # amber line s
 NO_FAMILY_WORD = {"Vial", "Cream Jar", "Atomizer", "Aluminum Bottle", "Plastic Bottle", "Lotion Bottle"}
 
 # Care notes: one line, outside the description (TEMPLATE.md amendment 2026-09-28; RUBRIC.md §4.2 and §4.6).
+# The roll-on, sprayer and pour-bottle notes are Best Bottles' own wording (2026-12-01).
+CARE_SPRAYER = ("Good for eau de parfums and colognes. Perfume oils, undiluted essential oils, or oils mixed with water "
+                "will not spray out evenly and may clog the sprayer.")
+# Glass spray bottles only: aluminum does not break, and a sprayer sold as a part has no bottle.
+CARE_HEAT = ("Keep out of sunlight or warm places when filled with ethanol (alcohol) based perfumes; for example, a filled "
+             "bottle kept in a car exposed to sunlight. The liquid can expand when warmed and break the bottle.")
 CARE = {
-    "ROLL": "Carry it capped and upright; the ball alone is not a seal.",
-    "MIST": "Thin liquids only: perfume oil and undiluted essential oil clog the sprayer.",
-    "PUMP_SPRAY": "Thin liquids only: perfume oil and undiluted essential oil clog the sprayer.",
-    "ALU_SPRAY": "Thin liquids only: perfume oil and undiluted essential oil clog the sprayer.",
+    "ROLL": ("The roll-on ball is not sufficient to prevent leakage. The cap should be tightened securely on the bottle "
+             "to prevent leakage."),
+    "MIST": f"{CARE_SPRAYER} {CARE_HEAT}",
+    "PUMP_SPRAY": f"{CARE_SPRAYER} {CARE_HEAT}",
+    "ALU_SPRAY": CARE_SPRAYER,
+    "POUR": "The cap should be tightly closed to seal the mouth and prevent leakage.",
     "PUMP_LOTION": "For liquids that pour; thick creams and body butters belong in a jar.",
     "TREATMENT": "For liquids that pour; thick creams and body butters belong in a jar.",
     "ALU_LOTION": "For liquids that pour; thick creams and body butters belong in a jar.",
@@ -87,20 +97,6 @@ CARE = {
     "DROP": "Store it upright; undiluted essential oil can soften the bulb over time.",
     "STOPPER": "The stopper seats by friction and is not leak-proof, so it is not a travel bottle.",
     "ATOMIZER": "Carry it capped and upright.",
-}
-
-# Words for the Fits bullet: full names first, short names when the bullet would pass 110 characters.
-FIT_WORDS = {
-    "Steel roller ball": ("steel roller ball", "steel roller"),
-    "Plastic roller ball": ("plastic roller ball", "plastic roller"),
-    "Fine-mist sprayer": ("fine-mist sprayer", "sprayer"),
-    "Lotion pump": ("lotion pump", "lotion pump"),
-    "Treatment pump": ("treatment pump", "treatment pump"),
-    "Vintage-style bulb sprayer": ("bulb sprayer", "bulb sprayer"),
-    "Vintage-style bulb sprayer with tassel": ("bulb sprayer", "bulb sprayer"),
-    "Dropper": ("dropper", "dropper"),
-    "Orifice reducer with cap": ("reducer", "reducer"),
-    "Screw cap": ("caps", "caps"),
 }
 
 # --------------------------------------------------------------------------- lint lists
@@ -189,7 +185,8 @@ def join(words: list[str]) -> str:
 
 
 def article(phrase: str) -> str:
-    return "An" if phrase[:1].lower() in "aeiou" else "A"
+    """ "An 8 ml …", "An 18 ml …", "An aluminum …", "A 100 ml …": the article the spoken phrase takes."""
+    return "An" if re.match(r"(?:[aeiou]|8\d?(?!\d)|11(?!\d)|18(?!\d))", phrase, re.I) else "A"
 
 
 # --------------------------------------------------------------------------- the rules
@@ -387,48 +384,98 @@ USES = {  # RUBRIC.md §4.2 Primary, then Also (liquid words from §4.1)
 }
 
 
-def sentence_one(item: fg.Item, body: fg.Body, mode: str) -> str:
+# The description is A + B + C (Best Bottles, 2026-12-01):
+#   A  the bottle: capacity, glass, shape, and the applicator and closure with their colour
+#   B  the general use: "For use with …"
+#   C  what else to know: the occasions the size suits, then how the bottle works
+
+A_NOUNS = {"DAB": "sample vial", "VIAL": "vial", "JAR": "cream jar", "ATOMIZER": "travel atomizer"}  # else "bottle"
+
+
+def sentence_a(item: fg.Item, body: fg.Body, row: dict, mode: str, included: str) -> str:
+    """ "A small, cylinder-shaped 5 ml amber glass bottle with a tall shiny gold cap." """
+    capacity = capacity_text(item, body, with_oz=False).replace("Dram", "dram")
+    colour = colour_word(item, body, row, mode).lower()
+    if item.family == "Aluminum Bottle" or body.klass == "aluminum-bottle":
+        material = "aluminum"
+    elif mode == "ATOMIZER":
+        material = f"{lower_first(finish_words(item))} metal"
+    elif not colour:
+        material = ""
+    else:
+        material = colour if "plastic" in colour else f"{colour} glass"
+    fam = family_word(item, body, mode)
+    noun = A_NOUNS.get(mode, "bottle")
+    small = noun == "bottle" and item.ml <= 5
+    if fam in ("Cylinder", "Tall Cylinder"):
+        lead = "tall, " if fam == "Tall Cylinder" else "small, " if small else ""
+        subject = f"{lead}cylinder-shaped {capacity} {material} {noun}"
+    else:
+        subject = f"{'small ' if small else ''}{capacity} {material} {fam} {noun}"
+    subject = re.sub(r"\s+", " ", subject).strip()
+    # The liner is named in the Included bullet and in C; A gives the closure and its colour.
+    closure = re.sub(r"\blined cap\b", "cap", lower_first(included))
+    return f"{article(subject)} {subject} with {article(closure).lower()} {closure}."
+
+
+def sentence_b(item: fg.Item, mode: str) -> str:
+    """The general use. Oils for roll-ons and pour bottles are Best Bottles' lines; the rest are RUBRIC.md §4.2."""
+    if mode == "ROLL":
+        uses = "perfume or fragrance oil, essential oils, aromatic oils and aromatherapy"
+    elif mode == "POUR":
+        uses = "perfume oils and essential oils" if band(item, mode) in ("sample", "small", "purse") \
+            else "beard oil, hair oil and essential oils"
+    elif mode in ("BULB", "BULB_TASSEL", "ATOMIZER"):
+        uses = "eau de parfum and cologne"
+    elif mode in ("STOPPER", "DAB"):
+        uses = "perfume oil and attar"
+    elif mode == "VIAL":
+        uses = "essential oil, perfume oil and serums" if item.fitment == "Dropper" \
+            else "eau de parfum, perfume oil and essential oil"
+    else:
+        uses = join(USES[mode])
+    return f"For use with {uses}."
+
+
+def occasion_sentence(item: fg.Item, body: fg.Body, mode: str) -> str:
+    """C, first part: what the size and type are good for. Empty when the size band says nothing."""
     phrase = MODES[mode][1]
-    if mode == "STOPPER" and item.family == "Apothecary":
-        phrase = "stoppered apothecary bottle"
     b = band(item, mode)
     if mode in ("BULB", "BULB_TASSEL"):
-        return f"A {phrase} for eau de parfum and cologne kept on a dressing table, and for display or gifts."
+        return f"A {phrase} for the dressing table, and for display or gifts."
     if mode == "ATOMIZER":
-        return f"A {phrase} for decants of eau de parfum or cologne carried in a bag or pocket, and for gifts and promotions."
+        return f"A {phrase} good for decants carried in a bag or pocket, and for gifts and promotions."
     if mode == "STOPPER":
+        if item.family == "Apothecary":
+            phrase = "stoppered apothecary bottle"
         extra = ", and for display, gifts and favors" if item.ml <= 5 else ", and for display"
-        return f"A {phrase} for perfume oil and attar kept on a dressing table or shelf{extra}."
+        return f"A {phrase} for the dressing table or shelf{extra}."
     if mode == "DAB":
-        return f"A {phrase} for samples, testers and promotional giveaways of perfume oil and attar."
+        return f"A {phrase}, good for samples, testers and promotional giveaways."
     if mode == "VIAL":
-        drams = dram(item)
-        lead = f"A {drams.lower()} vial for samples, testers" if drams else "A sample vial for testers"
-        liquids = "essential oil, perfume oil and serums" if item.fitment == "Dropper" else "eau de parfum, perfume oil and essential oil"
-        return f"{lead} and promotional giveaways of {liquids}."
-    if mode == "ALU_SPRAY" and b == "stock":
-        return f"An {phrase} for {join(USES[mode])}, in a size for stock or refills."
-    if mode in ("ALU_SPRAY", "ALU_LOTION"):
-        return f"An {phrase} for {join(USES[mode])}."
-    if mode == "POUR":
-        if b == "sample":
-            return f"A {phrase} for samples and promotional giveaways of perfume oil, attar and beard oil."
-        if b in ("small", "purse"):
-            return f"A {phrase} for perfume oil, attar and beard oil{size_phrase(item, body, mode)}."
-        return f"A {phrase} for beard oil, hair oil and essential oils{size_phrase(item, body, mode)}."
+        return "A sample vial good for testers and promotional giveaways."
+    if mode == "JAR":
+        return {"small": "A cream jar sized for samples and travel.", "purse": "A cream jar sized for samples and travel.",
+                "full": "A cream jar at full retail size."}.get(b, "")
     if mode == "STOCK":
-        if item.family == "Aluminum Bottle":
-            return f"An aluminum {phrase} for lotion, liquid soap and body wash, sized for bulk storage and refills."
-        return f"A {phrase} for lotion, liquid soap and body wash, sized for bulk storage and refills."
-    uses = USES.get(mode, [])
-    if b == "sample" and mode in ("ROLL", "MIST", "DROP", "SPLASH"):
-        liquids = {"ROLL": "perfume oil, attar and roll-on blends", "MIST": "eau de parfum, cologne and body mist",
-                   "DROP": "essential oils, beard oil and serums", "SPLASH": "perfume oil and splash cologne"}[mode]
-        return f"{article(phrase)} {phrase} for samples and promotional giveaways of {liquids}."
-    return f"{article(phrase)} {phrase} for {join(uses)}{size_phrase(item, body, mode)}."
+        return f"{article(phrase)} {phrase} sized for bulk storage and refills."
+    if b == "sample":
+        return f"{article(phrase)} {phrase} good for samples and promotional giveaways."
+    if b == "small":
+        return f"{article(phrase)} {phrase} good for samples, promotions and travel."
+    if b == "purse":
+        return f"{article(phrase)} {phrase} good for decants, promotions and travel."
+    if b == "everyday" and item.family == "Boston Round" and item.ml in (30, 60):
+        return f"{article(phrase)} {phrase} in the common {fg.BOSTON_OZ[item.ml]} oz size."
+    if b == "full":
+        return f"{article(phrase)} {phrase} at full retail size."
+    if b == "stock":
+        return f"{article(phrase)} {phrase} for stock or refills."
+    return ""
 
 
-def sentences_after(item: fg.Item, body: fg.Body, mode: str, flags: set[str]) -> list[str]:
+def sentences_after(item: fg.Item, body: fg.Body, mode: str, flags: set[str], lined: bool = False) -> list[str]:
+    """C, second part: how the bottle works."""
     thread = bool(THREAD.match(body.neck or ""))
     if mode == "ROLL":
         return ["The steel ball lays the oil on in a thin, even line." if item.fitment == "Steel roller ball"
@@ -446,7 +493,9 @@ def sentences_after(item: fg.Item, body: fg.Body, mode: str, flags: set[str]) ->
     if mode == "DROP":
         return ["The glass pipette lets the oil out a drop at a time."]
     if mode == "POUR":
-        return ["It has no fitment, so the oil pours straight from the neck into the hand."]
+        return ["The oil pours out from the open mouth of the bottle.",
+                "The mouth is closed securely by the cap, which has a liner." if lined
+                else "The mouth is closed by the screw cap."]
     if mode == "VIAL":
         if item.fitment == "Dropper":
             return ["The glass pipette lets the oil out a drop at a time."]
@@ -483,7 +532,7 @@ def included_of(item: fg.Item, mode: str, flags: set[str]) -> str:
     overcap = " and plastic overcap" if "overcap" in flags else ""
     if mode == "ROLL":
         ball = "Steel" if item.fitment == "Steel roller ball" else "Plastic"
-        return f"{ball} roller ball and {lower_first(item.finish)}, packed unattached"
+        return f"{ball} roller ball and {lower_first(item.finish)}, generally packed unattached to the bottle"
     if mode in ("MIST", "PUMP_SPRAY", "ALU_SPRAY"):
         return f"{upper_first(low)} fine-mist sprayer{overcap}, packed unattached"
     if mode in ("PUMP_LOTION", "TREATMENT", "ALU_LOTION"):
@@ -532,36 +581,15 @@ def included_of(item: fg.Item, mode: str, flags: set[str]) -> str:
 
 def fits_of(item: fg.Item, body: fg.Body, mode: str) -> str:
     neck = body.neck or ""
-    if mode in ("ATOMIZER", "STOPPER") or not THREAD.match(neck):
+    # A pour bottle carries no Fits line (Best Bottles, 2026-12-01); the neck is in the item-type line and the specs.
+    if mode in ("ATOMIZER", "STOPPER", "POUR") or not THREAD.match(neck):
         return ""
     if item.status == "exception":
         return f"{neck} neck; the top and base are fixed, so it does not take other {neck} parts"
-    own_bulb = item.fitment.startswith("Vintage-style")
-    others, seen = [], set()
-    for other in body.items:
-        if other.glass != item.glass or other.fitment == item.fitment or other.fitment not in FIT_WORDS:
-            continue
-        if own_bulb and other.fitment.startswith("Vintage-style"):
-            continue
-        key = FIT_WORDS[other.fitment][0]
-        if key not in seen:
-            seen.add(key)
-            others.append(other.fitment)
-    others.sort(key=lambda f: fg.FIT_INDEX.get(f, 99))
-    if not others:
-        return f"{neck} neck"
-    for short in (False, True):
-        words = [FIT_WORDS[f][1 if short else 0] for f in others]
-        words = list(dict.fromkeys(words))
-        steel, plastic = ("steel roller", "plastic roller") if short else ("steel roller ball", "plastic roller ball")
-        if steel in words and plastic in words:
-            i = words.index(steel)
-            words = [w for w in words if w not in (steel, plastic)]
-            words.insert(i, "steel and plastic rollers" if short else "steel and plastic roller balls")
-        text = f"{neck} neck; takes the {join(words)} sold for this bottle"
-        if len("Fits: " + text) <= BULLET_MAX:
-            return text
-    return f"{neck} neck; other parts sold for this bottle are listed below"
+    # The neck only. A bottle is sold as a set, so its page does not point to the other caps, rollers or sprayers
+    # made for that neck: customers who swap them get leaks, such as a lined cap on a roll-on bottle
+    # (Best Bottles, 2026-09-21). Other parts are chosen in Build Your Bottle or bought as components.
+    return f"{neck} neck"
 
 
 def glass_of(item: fg.Item, body: fg.Body, row: dict, mode: str) -> tuple[str, str]:
@@ -573,7 +601,7 @@ def glass_of(item: fg.Item, body: fg.Body, row: dict, mode: str) -> tuple[str, s
         return "Material", "Plastic"
     g = item.glass
     if g == "Amber":
-        return "Glass", f"Amber; reduces the light that reaches {'the oil' if mode in OIL_MODES else 'the contents'}"
+        return "Glass", f"Amber; filters the light that reaches {'the oil' if mode in OIL_MODES else 'the contents'}"
     if g == "Clear":
         return "Glass", "Clear; shows the product inside" if mode == "JAR" else "Clear; shows the fill level"
     if g == "Frosted":
@@ -650,12 +678,20 @@ def lint(c: Copy) -> list[str]:
     if len(c.altText) > ALT_MAX:
         out.append(f"alt text {len(c.altText)} characters")
     words = len(c.paragraph.split())
-    if not (12 if c.mode in ("PART", "PACKAGING") else 20) <= words <= 55:
-        out.append(f"paragraph {words} words")
-    if not (1 if c.mode == "PACKAGING" else 2) <= len(c.sentences) <= 3:
-        out.append(f"{len(c.sentences)} sentences")
-    if " for " not in c.sentences[0] and c.mode != "PACKAGING":
-        out.append("sentence 1 has no 'for'")
+    if c.mode in ("PART", "PACKAGING"):  # parts and packaging keep the two-sentence form
+        if not 12 <= words <= 55:
+            out.append(f"paragraph {words} words")
+        if not (1 if c.mode == "PACKAGING" else 2) <= len(c.sentences) <= 3:
+            out.append(f"{len(c.sentences)} sentences")
+        if " for " not in c.sentences[0] and c.mode != "PACKAGING":
+            out.append("sentence 1 has no 'for'")
+    else:  # bottles: A, B, then one to three sentences of C
+        if not 25 <= words <= 75:
+            out.append(f"paragraph {words} words")
+        if not 3 <= len(c.sentences) <= 5:
+            out.append(f"{len(c.sentences)} sentences")
+        if not c.sentences[1].startswith("For use with "):
+            out.append("sentence 2 is not the general use")
     if not (1 if c.mode == "PACKAGING" else 2) <= len(c.bullets) <= 4:
         out.append(f"{len(c.bullets)} bullets")
     for label, text in c.bullets:
@@ -664,8 +700,10 @@ def lint(c: Copy) -> list[str]:
         if text.endswith((".", ";", ",")):
             out.append(f"{label} bullet ends with punctuation")
     everything = " ".join([c.title, c.option, c.paragraph, c.care, c.itemType] + [t for _, t in c.bullets])
+    # "ethanol (alcohol) based perfumes" in the Care note names what is in the bottle; it is not a beverage use
+    checked = everything.replace("ethanol (alcohol) based", "ethanol based")
     for word in BEVERAGE + PROMO + QUANTITY + CLAIMS + STYLE:
-        if has_word(everything, word):
+        if has_word(checked, word):
             out.append(f"banned word '{word}'")
     if re.search(r"leak[- ]?proof", everything, re.I) and not re.search(r"not leak-proof", everything):
         out.append("leak-proof claim")
@@ -704,7 +742,7 @@ PART_RULES = {
     "Tall roll-on cap": ("caps", {"Steel roller ball", "Plastic roller ball"}, "roll-on bottles", None,
                          "It screws on over the roller ball.", ""),
     "Fine-mist sprayer": ("sprayers", {"Fine-mist sprayer"}, "spray bottles", "eau de parfum, cologne and body mist",
-                          "It turns a thin liquid into a fine, even mist.", CARE["MIST"]),
+                          "It turns a thin liquid into a fine, even mist.", CARE_SPRAYER),
     "Treatment pump": ("pumps", {"Treatment pump"}, "bottles", "serums, facial oil and body oil",
                        "Press the pump to dispense; there is no need to tip the bottle.", CARE["PUMP_LOTION"]),
     "Lotion pump": ("pumps", {"Lotion pump"}, "bottles", "body lotion, liquid soap and serums",
@@ -917,7 +955,6 @@ def build(item: fg.Item, fam: fg.Family, row: dict, flags: set[str]) -> Copy:
     notes: list[str] = []
     title = title_of(item, body, row, mode, notes)
     option = option_of(item, mode)
-    s = [sentence_one(item, body, mode)] + sentences_after(item, body, mode, flags)
     care = CARE.get(mode, "")
     if mode == "VIAL" and item.fitment == "Dropper":
         care = CARE["DROP"]
@@ -937,13 +974,17 @@ def build(item: fg.Item, fam: fg.Family, row: dict, flags: set[str]) -> Copy:
     elif mode == "STOCK" and item.family == "Aluminum Bottle":
         noun = "Aluminum Stock Bottle"
     item_type = item_type_of(mode, noun, body)
-    included = re.sub(r",? fitted.*$|, packed unattached.*$", "", bullets[0][1])
-    neck = body.neck or ""
-    an = re.match(r"(8|11|18)-", neck)  # "an 18-415 neck", "an 8-425 neck"
-    neck_tail = f" on {'an' if an else 'a'} {neck} neck" if THREAD.match(neck) else ""
-    meta = f"{s[0]} {included}{neck_tail}."
-    if len(meta) > META_MAX:
-        meta = s[0]
+    included = re.sub(r",? fitted.*$|,(?: generally)? packed unattached.*$", "", bullets[0][1])
+    # The description: A, B, then C (the occasions the size suits, and how the bottle works)
+    occasion = occasion_sentence(item, body, mode)
+    s = [sentence_a(item, body, row, mode, included), sentence_b(item, mode)] + ([occasion] if occasion else []) \
+        + sentences_after(item, body, mode, flags, lined=extra == LINER_LINE)
+    # Meta description: the bottle and its use, then as much of C as fits
+    meta = s[0]
+    for sentence in s[1:3]:
+        if len(f"{meta} {sentence}") > META_MAX:
+            break
+        meta = f"{meta} {sentence}"
     # Alt text: "{capacity} {glass} glass {family} {type} with {included}", in lower case (COPY-STRATEGY.md §3.1)
     colour = colour_word(item, body, row, mode).lower()
     material = "" if not colour else colour if "plastic" in colour else f"{colour} glass"
@@ -1066,7 +1107,7 @@ def main() -> None:
     out = {
         "generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "source": {"export": str(args.export.relative_to(fg.ROOT)), **{k: v for k, v in meta.items() if k != "skipped"}},
-        "rules": "docs/specs/pdp-item-descriptions (TEMPLATE.md amended 2026-09-28; RUBRIC.md; COPY-STRATEGY.md)",
+        "rules": "docs/specs/pdp-item-descriptions (TEMPLATE.md amended 2026-09-28 and 2026-12-01; RUBRIC.md; COPY-STRATEGY.md)",
         "status": "draft for the sample review; not wired into the site",
         "count": len(copies),
         "bySku": {c.websiteSku: asdict(c) for c in copies},

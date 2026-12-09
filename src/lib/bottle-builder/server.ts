@@ -1,26 +1,66 @@
 import "server-only";
+import { approvedComponentKits, APPROVED_KIT_VERSION } from "../paper-doll/approved-component-kits";
+import { DIVA_KIT_VERSION } from "../paper-doll/diva-kit-corrections";
+import { CYLINDER28_KIT_VERSION, SMALL_GLASS_KIT_VERSION } from "../paper-doll/approved-kit-index";
+import { storefrontFamily, sourceFamilies, withStorefrontFamily } from "../products/storefront-family";
+import { CYLINDER9_OVERCAP_MASTER } from "@/lib/register/detached-overcaps";
+import { CYLINDER25_COPPER_OVERCAP } from "@/lib/register/cylinder25-copper-overcap";
 import { unstable_cache } from "next/cache";
 import type { ConvexHttpClient } from "convex/browser";
 import { createResilientConvexHttpClient } from "@/lib/convexServerClient";
 import { api } from "../../../convex/_generated/api";
 import { catalogIncludedAssembly } from "../../../convex/catalogIncludedAssemblies";
-import { builderBodyIdentity, chooserGroupKey, chooserSourceRows, resolveBuilderConfigurations, reviewedCylinderFiveMlRow, type BuilderKit, groupBuilderBodies, isBuilderCandidate, type CatalogRow } from "./model";
+import { builderBodyIdentity, chooserGroupKey, chooserSourceRows, resolveBuilderConfigurations, reviewedCylinderFiveMlRow, type BuilderKit, type BuilderBody, groupBuilderBodies, isBuilderCandidate, type CatalogRow } from "./model";
 import { resolveListedComponents, unavailableVintageFinishes, type ActiveComponent } from "./components";
 import { bareChooserKit, slimBuilderBodies } from "./payload";
+import type { BuilderFamily } from "./entry";
+import { familyOptionCount, familyScreenOrder, familySizes, type BuilderFamilyPreview } from "./family-previews";
 import { readLocalComponentKits } from "../paper-doll/local-component-kits";
 import { loadRegisterKits } from "@/lib/register/load";
-import { assembledKit } from "@/lib/register/stage-kit";
+import { assembledKit, type RegisterKit } from "@/lib/register/stage-kit";
 
 const client = () => createResilientConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
-// Local preview of kits that are extracted but not yet published: BUILDER_LOCAL_KITS
-// names a kits.json staged by scripts/paperdoll/local-kit-overlay.mjs, whose part
-// URLs live under public/local-kits/. Never set in production; nothing here writes.
-const localKits = readLocalComponentKits;
+// Approved hosted recipes are shared by catalog, PDP and Builder. Local candidate
+// overrides remain host/environment gated in readLocalComponentKits; nothing here writes.
+const localKits = () => ({ ...approvedComponentKits(), ...readLocalComponentKits() });
+
+function localAssembledKit(kit: BuilderKit): BuilderKit {
+    if (kit.register) return assembledKit(kit as RegisterKit);
+    return { ...kit, parts: kit.parts.filter(part => {
+        const views = (part as typeof part & { views?: string[] }).views;
+        return !views || views.includes("capon");
+    }) };
+}
+
+/** The builder draws assembled bottles; its finished-bottle views (CAP ON / CAP OFF / EXPLODED) need the
+ * parts assembly drops, such as the complete 20-400 roller insert drawn only in EXPLODED. */
+export function withViewParts(assembled: BuilderKit, full: BuilderKit): BuilderKit {
+    return full.parts.length === assembled.parts.length ? assembled : { ...assembled, viewParts: full.parts };
+}
+
+/** Apply current approved recipes and optional local candidates after the shared cache. */
+function withLocalReviewBodies(bodies: BuilderBody[]): BuilderBody[] {
+    const local = localKits();
+    if (!local) return bodies;
+    return slimBuilderBodies(bodies.map(body => ({ ...body,
+        configurations: body.configurations.map(config => {
+            const staged = local[config.id] ?? (config.product.graceSku ? local[config.product.graceSku] : undefined);
+            if (!staged) return config;
+            const kit = localAssembledKit(staged);
+            return { ...config, kit, chooserKit: bareChooserKit(kit), bodyImage: null,
+                previewKit: undefined, previewKitSku: undefined };
+        }),
+    })));
+}
+
 
 // Raw matrix rows repeat compatibility lists and can exceed Next's 2 MB cache
 // entry limit. Cache the slim family workspace and individual image kits.
-const familyRows = (family: string) => client().query(api.matrix.getFamilyRows, { family });
+const familyRows = async (family: string) => {
+    const sources = await Promise.all(sourceFamilies(family).map(family => client().query(api.matrix.getFamilyRows, { family })));
+    return { ...sources[0], truncated: sources.some(source => source.truncated), rows: sources.flatMap(source => source.rows) };
+};
 
 const KIT_BATCH = 50;
 
@@ -46,7 +86,7 @@ export const loadBuilderFamily = unstable_cache(async (family: string) => {
     const data = await familyRows(family);
     if (data.truncated) throw new Error(`Builder family exceeds catalog query limit: ${family}`);
     return slimBuilderBodies(await loadBuilderBodies(data.rows, { strictRegister: true }));
-}, ["bottle-builder-family-chooser-v7-elegant-photo"], { revalidate: FAMILY_CACHE_SECONDS, tags: ["bottle-components"] });
+}, ["bottle-builder-family-chooser-v14-all-cylinder-masters", CYLINDER9_OVERCAP_MASTER, CYLINDER25_COPPER_OVERCAP.sha256, APPROVED_KIT_VERSION, DIVA_KIT_VERSION, CYLINDER28_KIT_VERSION, SMALL_GLASS_KIT_VERSION], { revalidate: FAMILY_CACHE_SECONDS, tags: ["bottle-components"] });
 
 /** The cached family. When the cache has no entry to fall back on (a new key, an
  * eviction) and the register lookup fails, this one request builds the family
@@ -56,17 +96,18 @@ export const loadBuilderFamily = unstable_cache(async (family: string) => {
  * failed refresh keeps serving the last good copy. */
 export async function loadBuilderFamilyOrUncached(family: string): Promise<{ bodies: Awaited<ReturnType<typeof loadBuilderFamily>>; cached: boolean }> {
     try {
-        return { bodies: await loadBuilderFamily(family), cached: true };
+        return { bodies: withLocalReviewBodies(await loadBuilderFamily(family)), cached: true };
     } catch (error) {
         console.error("[builder] family load failed; building this request uncached", family, error instanceof Error ? error.message : error);
         const data = await familyRows(family);
         if (data.truncated) throw new Error(`Builder family exceeds catalog query limit: ${family}`);
-        return { bodies: slimBuilderBodies(await loadBuilderBodies(data.rows, { strictRegister: false })), cached: false };
+        return { bodies: withLocalReviewBodies(slimBuilderBodies(await loadBuilderBodies(data.rows, { strictRegister: false }))), cached: false };
     }
 }
 
 export const loadBuilderFamilies = unstable_cache(async () => {
-    const families = await client().query(api.matrix.listFamilies, {});
+    const sources = await client().query(api.matrix.listFamilies, {});
+    const families = [...new Set(sources.map(row => storefrontFamily(row.family)))].map(family => ({ family }));
     const available = new Array<{ family: string; groups: number } | null>(families.length);
     let cursor = 0;
     await Promise.all(Array.from({ length: Math.min(4, families.length) }, async () => {
@@ -84,7 +125,7 @@ export const loadBuilderFamilies = unstable_cache(async () => {
         }
     }));
     return available.filter(family => family !== null);
-}, ["bottle-builder-families-bare-v8-tall9-caps"], { revalidate: FAMILY_CACHE_SECONDS, tags: ["bottle-components"] });
+}, ["bottle-builder-families-bare-v12-all-cylinder-masters", APPROVED_KIT_VERSION, CYLINDER28_KIT_VERSION, SMALL_GLASS_KIT_VERSION], { revalidate: FAMILY_CACHE_SECONDS, tags: ["bottle-components"] });
 
 /** `strictRegister`: a failed register lookup throws instead of drawing the
  * published kits. Every cached caller sets it, so a Convex hiccup leaves the
@@ -105,7 +146,8 @@ async function loadKitsForRows(rows: Array<{ websiteSku: string | null; graceSku
         const staged = local && ((row.websiteSku && local[row.websiteSku]) || (row.graceSku && local[row.graceSku]));
         // The builder draws assembled bottles only: a register insert's EXPLODED-only plug layer stays out.
         const fromRegister = (row.graceSku && registered[row.graceSku]) || (row.websiteSku && registered[row.websiteSku]) || null;
-        const kit = staged || (fromRegister ? assembledKit(fromRegister) : null);
+        const kit = staged ? withViewParts(localAssembledKit(staged), staged)
+            : (fromRegister ? withViewParts(assembledKit(fromRegister) as BuilderKit, fromRegister as unknown as BuilderKit) : null);
         if (kit) {
             if (row.websiteSku) result.set(row.websiteSku, kit);
             if (row.graceSku) result.set(row.graceSku, kit);
@@ -141,13 +183,21 @@ const cachedBodyKits = unstable_cache(async (pairs: Array<[string, string | null
         kits[websiteSku] = loaded.get(websiteSku) ?? (graceSku ? loaded.get(graceSku) : undefined) ?? null;
     }
     return kits;
-}, ["bottle-builder-body-kits-v5-elegant-photo-hardware"], { revalidate: FAMILY_CACHE_SECONDS, tags: ["bottle-components"] });
+}, ["bottle-builder-body-kits-v10-vial3-source", CYLINDER9_OVERCAP_MASTER, CYLINDER25_COPPER_OVERCAP.sha256, APPROVED_KIT_VERSION, DIVA_KIT_VERSION, CYLINDER28_KIT_VERSION, SMALL_GLASS_KIT_VERSION], { revalidate: FAMILY_CACHE_SECONDS, tags: ["bottle-components"] });
 
 export async function loadBuilderBodyKits(family: string, bodyId: string) {
     if (!family || family.length > 100 || !bodyId || bodyId.length > 200) return {};
     const body = (await loadBuilderFamily(family)).find(item => item.id === bodyId);
     if (!body) return {};
-    return cachedBodyKits(body.configurations.map(config => [config.id, config.product.graceSku ?? null]));
+    const kits = await cachedBodyKits(body.configurations.map(config => [config.id, config.product.graceSku ?? null]));
+    const local = localKits();
+    if (!local) return kits;
+    const result = { ...kits };
+    for (const config of body.configurations) {
+        const staged = local[config.id] ?? (config.product.graceSku ? local[config.product.graceSku] : undefined);
+        if (staged) result[config.id] = withViewParts(localAssembledKit(staged), staged);
+    }
+    return result;
 }
 
 /** The published plate per candidate SKU: the exact master front on the plate
@@ -236,12 +286,14 @@ export async function loadBuilderBodies(rows: CatalogRow[], options: KitLoadOpti
                 && !body.configurations.some(other => other.color === finish.color && other.fitment === finish.fitment && other.closure === finish.closure)) body.unavailableFinishes.push(finish);
         }
     }
-    return bodies;
+    // Resolve exact source-family compatibility first; regroup only the resulting storefront models.
+    return bodies.map(body => ({ ...withStorefrontFamily(body), configurations: body.configurations.map(config => ({
+        ...withStorefrontFamily(config), product: withStorefrontFamily(config.product),
+    })) }));
 }
 
 export async function freshConfiguration(family: string, sku: string) {
-    const convex = client();
-    const data = await convex.query(api.matrix.getFamilyRows, { family });
+    const data = await familyRows(family);
     if (data.truncated) return null;
     const rows = data.rows.map(reviewedCylinderFiveMlRow);
     const target = rows.filter(row => row.websiteSku === sku);
@@ -256,4 +308,30 @@ export async function freshConfiguration(family: string, sku: string) {
     // Uncached purchase check: a register hiccup must not block add-to-cart.
     const bodies = await loadBuilderBodies(sameBody, { strictRegister: false });
     return bodies.flatMap(body => body.configurations).find(config => config.id === sku) ?? null;
+}
+
+/** The family screen's tiles: each family's sizes and option count, read from the same
+ * cached family the chooser uses (the warm route keeps every family cached). A family
+ * that fails to load keeps its tile and its single outline, with no sizes or count. */
+export async function loadBuilderFamilyPreviews(families: BuilderFamily[]): Promise<BuilderFamilyPreview[]> {
+    const ordered = familyScreenOrder(families);
+    const out = new Array<BuilderFamilyPreview>(ordered.length);
+    let cursor = 0;
+    await Promise.all(Array.from({ length: Math.min(4, ordered.length) }, async () => {
+        while (cursor < ordered.length) {
+            const index = cursor++;
+            const family = ordered[index];
+            let sizes: number[] = [];
+            let options = 0;
+            try {
+                const all = withLocalReviewBodies(await loadBuilderFamily(family.family));
+                sizes = familySizes(all);
+                options = familyOptionCount(all);
+            } catch (error) {
+                console.error("[builder] family preview unavailable", family.family, error instanceof Error ? error.message : error);
+            }
+            out[index] = { ...family, sizes, options };
+        }
+    }));
+    return out;
 }
