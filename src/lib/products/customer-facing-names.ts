@@ -1,3 +1,4 @@
+import { isOneMlVialGroup, oneMlVialApplicator } from "./one-ml-vial-applicators";
 import { rectangleApplicatorGlass, RECTANGLE_APPLICATOR_SLUG } from "./rectangle-applicator";
 import { normalizeImportedCapColor } from "./cap-finish-evidence";
 import { decoratedCapFinish } from "./decorated-cap-finish";
@@ -389,6 +390,23 @@ export function getCustomerFacingProductName(args: CustomerFacingNameArgs): Cust
         return { displayName, shortName: displayName, variantLabel: glass, seoName: displayName,
             altText: glass ? displayName + ", " + glass.toLowerCase() + " glass with matching stopper" : displayName,
             confidence: "high", sourceReason: "exact Rectangle glass-stopper source identities" };
+    }
+    if (!custom && (isOneMlVialGroup(args.group?.slug) || oneMlVialApplicator(args.variant?.websiteSku))) {
+        const isAmber = args.group?.slug?.toLowerCase().includes("amber")
+            || args.variant?.websiteSku?.toLowerCase().includes("amb")
+            || key(args.group?.color) === "amber";
+        const base = `1 ml ${isAmber ? "Amber" : "Clear"} Vial Bottle with Plug`;
+        const plugColor = oneMlVialApplicator(args.variant?.websiteSku)?.color ?? null;
+        const displayName = plugColor ? `${base} - ${plugColor}` : base;
+        return {
+            displayName,
+            shortName: displayName,
+            variantLabel: plugColor,
+            seoName: displayName,
+            altText: plugColor ? `${base}, ${plugColor.toLowerCase()} plug` : base,
+            confidence: "high",
+            sourceReason: "1 ml plug vial identity",
+        };
     }
     if (!custom && isComponent(args)) return componentName(args);
     const baseName = custom ?? composeBaseName(args.group, args.variant);
