@@ -686,7 +686,7 @@ export default function ConfiguratorPdp({
                         style={photo ? undefined : capSwatchStyle?.(name)}>
                   {photo && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={displayImageUrl(photo, 640)} alt="" decoding="async" loading="lazy"
+                    <img src={displayImageUrl(photo, 256)} alt="" decoding="async" loading="eager"
                          className="h-full w-full object-contain scale-[1.9] translate-y-[4%]" />
                   )}
                 </button>
@@ -890,7 +890,7 @@ export default function ConfiguratorPdp({
                     style={{ background: GLASS_TILE[g.id] ?? "#e9edeb" }}>
                 {swatch ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={displayImageUrl(swatch, 640)} alt={g.label} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                  <img src={displayImageUrl(swatch, 256)} alt={g.label} decoding="async" loading="eager" className="absolute inset-0 h-full w-full object-cover" />
                 ) : (
                   <span className="absolute inset-0 flex items-center justify-center">
                     <BottleGlyph className="h-8 w-8 text-obsidian/25" />

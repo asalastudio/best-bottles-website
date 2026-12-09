@@ -485,6 +485,7 @@ function LineItemRow({
                                 data-bb-website-sku={primaryWebsiteSku ?? sku}
                                 className="object-contain"
                                 sizes="56px"
+                                loading={index < 12 ? "eager" : undefined}
                                 unoptimized={!isOptimizableImageUrl(thumbnailUrl)}
                             />
                         ) : (
@@ -655,6 +656,7 @@ function LineItemMobileCard({
                             sizes="112px"
                             unoptimized={!isOptimizableImageUrl(thumbnailUrl)}
                             priority={index === 0}
+                            loading={index > 0 && index < 8 ? "eager" : undefined}
                         />
                     ) : (
                         <span className="flex h-full items-center justify-center">
