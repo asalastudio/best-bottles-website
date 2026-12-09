@@ -1,6 +1,20 @@
 # PDP item description template
 
-Status: **locked** · 2026-09-26. Best Bottles approved this format. **Amended 2026-09-28 and 2026-09-29** (below).
+Status: **locked** · 2026-09-26. Best Bottles approved this format. **Amended 2026-09-28, 2026-09-29 and 2026-12-01** (below).
+
+**Amendment 2026-12-01 (Best Bottles' change list of 1 December).** Where this amendment and the sections below disagree, the amendment wins; `scripts/pdp-descriptions/product_copy.py` follows it. The worked examples in section 5 show the earlier two-sentence form.
+- **The description is A + B + C**, three to five sentences.
+  - **A, the bottle:** capacity, glass, shape, and the applicator and closure with their colour. "A small, cylinder-shaped 5 ml amber glass bottle with a tall shiny gold cap."
+  - **B, the general use:** "For use with …". Roll-ons: "perfume or fragrance oil, essential oils, aromatic oils and aromatherapy". Pour bottles: "perfume oils and essential oils". Other types keep the uses on their RUBRIC.md card.
+  - **C, what else to know:** what the size is good for (samples, promotional giveaways, decants, gifts), then how the bottle works. "A pour bottle good for samples and promotional giveaways. The oil pours out from the open mouth of the bottle. The mouth is closed securely by the cap, which has a liner."
+- **Care notes** may run to several sentences, and these are Best Bottles' wording:
+  - **Spray bottles:** "Good for eau de parfums and colognes. Perfume oils, undiluted essential oils, or oils mixed with water will not spray out evenly and may clog the sprayer." Glass spray bottles add: "Keep out of sunlight or warm places when filled with ethanol (alcohol) based perfumes; for example, a filled bottle kept in a car exposed to sunlight. The liquid can expand when warmed and break the bottle." Aluminum spray bottles and sprayers sold as parts carry the first part only.
+  - **Roll-ons:** "The roll-on ball is not sufficient to prevent leakage. The cap should be tightened securely on the bottle to prevent leakage."
+  - **Pour bottles:** "The cap should be tightly closed to seal the mouth and prevent leakage."
+- **Included, roll-ons:** ends "generally packed unattached to the bottle".
+- **Fits:** pour bottles carry no Fits bullet. The neck stays in the item-type line and the Tech sheet. On every other bottle the bullet is the neck only, "13-415 neck": it no longer lists the other caps, rollers and sprayers sold for the bottle. Best Bottles' list of 2026-09-21 asked that a bottle sold as a set should not lead a customer to swap parts, because a lined cap on a roll-on bottle leaks. Parts keep their Fits bullet, which says which bottles they fit. This supersedes the "also takes the … sold for this bottle" form in sections 3 to 6 below.
+- **Amber glass:** "Amber; filters the light that reaches the oil" (or "the contents"). "Filters" replaces "reduces".
+- **Not changed, to confirm with Best Bottles:** "packed unattached" on sprayers, pumps, droppers and reducers, the Care notes of bulb sprayers and atomizers, and the copy for parts and packaging.
 
 **Amendments, 2026-09-29 (Best Bottles' answers).**
 - **Nothing ships fitted.** Rollers, sprayers, pumps, reducers and droppers ship unattached. The Included bullet ends "packed unattached", never "fitted".

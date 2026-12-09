@@ -1,4 +1,4 @@
-import { internalMutation, action } from "./_generated/server";
+import { internalMutation, internalAction } from "./_generated/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 
@@ -168,7 +168,7 @@ type BackfillBatchResult = {
  * Action wrapper — takes a chunk of records from the caller and forwards to
  * the mutation. Matches the seedProducts.ts seedBatch pattern.
  */
-export const backfillBatch = action({
+export const backfillBatch = internalAction({
     args: {
         records: v.array(v.any()),
         batchIndex: v.number(),
@@ -259,7 +259,7 @@ export const deriveCapHeightBatch = internalMutation({
     },
 });
 
-export const deriveCapHeightAndBallMaterial = action({
+export const deriveCapHeightAndBallMaterial = internalAction({
     args: {},
     handler: async (ctx) => {
         let cursor: string | null = null;
@@ -324,7 +324,7 @@ export const fillRateBatch = internalMutation({
     },
 });
 
-export const fillRateReport = action({
+export const fillRateReport = internalAction({
     args: {},
     handler: async (ctx) => {
         let cursor: string | null = null;

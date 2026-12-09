@@ -47,7 +47,17 @@ export function PdpOrderLines({
         <div className={styles.order} data-testid="pdp-order-lines" aria-live="polite">
             <div className={styles.orderHead}>
                 <span>In this order · {lines.length}</span>
-                <span>{formatPrice(total)}</span>
+                <span className="flex items-center gap-3">
+                    <span>{formatPrice(total)}</span>
+                    <button
+                        type="button"
+                        onClick={() => window.dispatchEvent(new CustomEvent("open-cart-drawer"))}
+                        className="underline underline-offset-2 hover:text-muted-gold transition-colors cursor-pointer"
+                        data-testid="pdp-order-view-cart"
+                    >
+                        View cart
+                    </button>
+                </span>
             </div>
             {lines.map((line) => (
                 <div key={line.key} className={styles.orderLine} data-testid="pdp-order-line">

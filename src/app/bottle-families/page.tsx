@@ -24,6 +24,15 @@ export async function generateMetadata(): Promise<Metadata> {
         title: { absolute: copy.seoTitle },
         description: copy.seoDescription,
         alternates: pageAlternates(path),
+        openGraph: {
+            title: copy.seoTitle,
+            description: copy.seoDescription,
+            url: path,
+        },
+        twitter: {
+            title: copy.seoTitle,
+            description: copy.seoDescription,
+        },
     };
 }
 

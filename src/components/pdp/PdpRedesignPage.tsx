@@ -37,7 +37,7 @@ import type { ItemDescription } from "@/lib/products/item-description/resolve";
 import { getMaterialSwatchBackground, getMaterialSwatchStyle } from "@/lib/products/material-swatches";
 import { pdpFallbackMedia } from "@/lib/products/pdp-redesign/fallback-media";
 import { SITE_NAME } from "@/lib/seo";
-import { formatVolumeQtyRange, packSelectionFromQuantity, resolveQuotedUnitPrice } from "@/lib/volumePricing";
+import { formatVolumeQtyRange, packSelectionFromQuantity, resolveChargedUnitPrice, VOLUME_TIERS_HONORED_AT_CHECKOUT } from "@/lib/volumePricing";
 import {
     buildYourBottleHref,
     callouts as buildCallouts,
@@ -340,13 +340,13 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
 
     // ── pricing and purchase ──────────────────────────────────────────────
     const tiers = useMemo(() => tiersFor(selected), [selected]);
-    const unitPrice = unitPriceAt(selected, qty);
-    const lineTotal = unitPrice != null ? unitPrice * qty : null;
-    // The mobile sticky bar prices whole sets as the buy box does: 1 × Set of 144 is the set's published total,
-    // and a count that is no whole set (a case of 845) is that many sets of 1.
+    const unitPrice = VOLUME_TIERS_HONORED_AT_CHECKOUT ? unitPriceAt(selected, qty) : (selected?.webPrice1pc ?? null);
+    const lineTotal = unitPrice != null ? Math.round(unitPrice * qty * 100) / 100 : null;
+    // The mobile sticky bar prices whole sets as the buy box does: only apply pack tier discounts
+    // when Shopify checkout honors them; otherwise charge the flat 1-pc online rate so PDP and Cart match.
     const stickyPack = packSelectionFromQuantity(tiers, qty);
     const stickyPackTier = unitPrice != null ? tiers[stickyPack.packIndex] ?? null : null;
-    const stickyTotal = stickyPackTier ? stickyPackTier.packPrice * stickyPack.packs : lineTotal;
+    const stickyTotal = stickyPackTier && stickyPackTier.appliesAtCheckout ? stickyPackTier.packPrice * stickyPack.packs : lineTotal;
     const status = statusLine(selected);
     const checkoutReady = selected ? isCheckoutReady({
         graceSku: selected.graceSku, shopifyVariantId: selected.shopifyVariantId ?? null,
@@ -380,6 +380,7 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
             capColor: rectangleGlass ? null : activeCap?.name ?? null,
             category: group.category,
             neckThreadSize: selected.neckThreadSize ?? group.neckThreadSize ?? null,
+            imageUrl: getProductHero(selected.websiteSku)?.url ?? selected.imageUrl ?? null,
             webPrice1pc: selected.webPrice1pc ?? null,
             webPrice10pc: selected.webPrice10pc ?? null,
             webPrice12pc: selected.webPrice12pc ?? null,
@@ -398,7 +399,7 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
     const orderLines = useMemo<OrderLineView[]>(() => cartItems
         .filter((item) => item.productGroupSlug && pageSlugs.has(item.productGroupSlug))
         .map((item) => {
-            const rate = resolveQuotedUnitPrice(item.quantity, item) ?? item.unitPrice ?? 0;
+            const rate = resolveChargedUnitPrice(item.quantity, item) ?? item.unitPrice ?? 0;
             const roller = rollers.find((option) => option.id === rollerIdFor(item.applicator)) ?? null;
             const label = lineLabel(glassShortLabel(item.color), roller, roller ? null : fitmentLabel({ applicator: item.applicator ?? null } as ProductVariant), item.capColor ?? null);
             return {
@@ -453,7 +454,7 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
         : glassLabel(group.color) + " glass" + (capName ? " · " + capName + " cap" : fitment ? " · " + fitment : "");
     const stickyQty = stickyPackTier && stickyPackTier.minQty > 1
         ? `${stickyPack.packs.toLocaleString("en-US")} × Set of ${stickyPackTier.minQty.toLocaleString("en-US")}`
-        : `${qty.toLocaleString("en-US")} × ${(stickyPackTier?.unitPrice ?? unitPrice) != null ? formatPrice(stickyPackTier?.unitPrice ?? unitPrice!) : "—"}`;
+        : `${qty.toLocaleString("en-US")} × ${(stickyPackTier?.appliesAtCheckout ? stickyPackTier.unitPrice : unitPrice) != null ? formatPrice((stickyPackTier?.appliesAtCheckout ? stickyPackTier.unitPrice : unitPrice)!) : "—"}`;
     const stickyLine = `${stickyQty} · ${lineLabel(glassName, rollerOption, rollerOption ? null : fitment, capName)}`;
 
     // The server titles the tab for the SKU it rendered; a pick after that renames the tab with the headline.
@@ -527,10 +528,13 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
                                     </span>
                                 ) : null}
                             </h1>
-                            <span className={styles.status} data-testid="pdp-status">
-                                <span className={styles.statusDot} data-out={status.inStock ? "false" : "true"} aria-hidden />
-                                {status.text}
-                            </span>
+                            {/* Shown only when the bottle cannot ship as usual (Best Bottles, 2026-12-01). */}
+                            {!status.inStock && (
+                                <span className={styles.status} data-testid="pdp-status">
+                                    <span className={styles.statusDot} data-out="true" aria-hidden />
+                                    {status.text}
+                                </span>
+                            )}
                         </div>
 
                         {showingBlackDropper && <p>Shiny Black with white bulb is a draft finish. Select a listed finish to order.</p>}
@@ -549,7 +553,6 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
                             addState={addState}
                             onAdd={onAdd}
                             addedQty={addedQty}
-                            caseQuantity={selected?.caseQuantity ?? null}
                             formatPrice={formatPrice}
                         />
 

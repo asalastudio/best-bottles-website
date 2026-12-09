@@ -412,8 +412,8 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                     <button aria-label={`Cart${mounted && isCartHydrated ? `, ${itemCount} items` : ""}`} onClick={() => setCartOpen(true)}><ShoppingBag size={24} />{mounted && isCartHydrated && itemCount > 0 && <span>{itemCount > 99 ? "99+" : itemCount}</span>}</button>
                 </div>}
                 <div className="max-w-[1440px] mx-auto px-4 sm:px-6">
-                    {/* Row 1: desktop = [reserved: region/currency] | centred wordmark | search + actions. mobile = hamburger | centred wordmark | spacer */}
-                    <div className="relative flex h-[56px] items-center gap-2 sm:gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr] xl:h-[60px] xl:gap-4 2xl:gap-6">
+                    {/* Row 1: desktop = [reserved: region/currency] | centred wordmark | search + actions. mobile = hamburger | centred wordmark | actions */}
+                    <div className="relative flex h-[56px] items-center gap-2 sm:gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:h-[60px] xl:gap-4 2xl:gap-6">
                         <button
                             aria-label={t("openMenu")}
                             className="xl:hidden p-2 -ml-2 text-obsidian hover:text-muted-gold transition-colors shrink-0"
@@ -430,20 +430,22 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                             aria-label={t("home")}
                             className="flex flex-1 min-h-11 items-center justify-center xl:flex-none xl:justify-self-center"
                         >
-                            <BrandWordmark tagline />
+                            <span aria-hidden="true">
+                                <BrandWordmark tagline />
+                            </span>
                         </LocaleLink>
                         <div className="ml-auto flex min-w-9 shrink-0 items-center justify-end space-x-2 xl:ml-0 xl:min-w-0 xl:justify-self-end">
                         {!hideSearch && (
                             <form
                                 onSubmit={handleSearchSubmit}
-                                className="group/search relative hidden min-w-0 items-center space-x-2 rounded-xl border border-champagne bg-white/60 px-3 py-2 transition-all duration-200 focus-within:border-muted-gold focus-within:ring-2 focus-within:ring-muted-gold/15 xl:flex xl:w-[240px] 2xl:w-[300px]"
+                                className="group/search relative hidden min-w-0 items-center space-x-2 rounded-xl border border-champagne bg-white/60 px-3 py-2 transition-all duration-200 focus-within:border-muted-gold focus-within:ring-2 focus-within:ring-muted-gold/15 xl:flex xl:w-[170px] 2xl:w-[270px]"
                                 suppressHydrationWarning
                             >
                             <MagnifyingGlass className="text-slate shrink-0" size={16} />
                             <input
                                 type="search"
                                 name="search"
-                                autoComplete="search"
+                                autoComplete="off"
                                 enterKeyHint="search"
                                 value={searchValue}
                                 onChange={(e) => setSearchValue(e.target.value)}
@@ -485,11 +487,17 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                             <button
                                 type="button"
                                 onClick={() => openGrace()}
-                                aria-label={t("askGrace")}
-                                className="flex items-center gap-2 p-2 text-obsidian hover:text-muted-gold transition-colors"
+                                className="flex shrink-0 items-center p-2 text-left text-obsidian transition-colors hover:text-muted-gold"
                             >
-                                <GraceMark size={19} />
-                                <span className="hidden xl:inline text-[13px]">{t("askGrace")}</span>
+                                {/* A box, so it reads as the place to get help (Best Bottles, 2026-09-17). It is drawn on this span
+                                    because header buttons have their padding and border reset. The search field shares this side
+                                    of the header and leaves no room for the home page's two-line label, so the box holds the
+                                    short one; its title and screen-reader name say what Grace is. */}
+                                <span className="flex items-center gap-2 xl:rounded xl:border xl:border-[#cbbda6] xl:bg-white xl:px-2 xl:py-1.5" title={t("graceHint")}>
+                                    <GraceMark size={19} />
+                                    <span className="sr-only">{t("askGraceAssistant")}</span>
+                                    <span className="hidden whitespace-nowrap text-[13px] xl:inline" aria-hidden="true">{t("askGrace")}</span>
+                                </span>
                             </button>
 
                             <LocaleLink href="/sign-in" aria-label="Account" className="flex items-center p-2 hover:text-muted-gold transition-colors">
@@ -499,7 +507,7 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                             <button
                                 aria-label="Cart"
                                 onClick={() => setCartOpen(true)}
-                                className={`${variant === "catalog" ? "flex" : "hidden xl:flex"} items-center p-2 hover:text-muted-gold transition-colors relative cursor-pointer`}
+                                className="flex items-center p-2 hover:text-muted-gold transition-colors relative cursor-pointer"
                             >
                                 <ShoppingBag className="text-obsidian" size={20} />
                                 {mounted && isCartHydrated && itemCount > 0 && (
@@ -642,7 +650,12 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                         className="fixed inset-0 bg-obsidian/40 z-[60] xl:hidden"
                         onClick={closeMobileMenu}
                     />
-                    <div className="fixed top-0 left-0 bottom-0 z-[61] w-[360px] max-w-[88vw] bg-bone border-r border-champagne shadow-2xl xl:hidden flex flex-col">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Site navigation"
+                        className="fixed top-0 left-0 bottom-0 z-[61] w-[360px] max-w-[88vw] bg-bone border-r border-champagne shadow-2xl xl:hidden flex flex-col"
+                    >
                         <div className="h-[44px] bg-obsidian" />
                         <div className="h-[72px] px-4 flex items-center justify-between border-b border-champagne">
                             <LocaleLink
@@ -668,8 +681,8 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                                     <button type="button" onClick={() => setMobileView("families")}>{t("bottleFamilies")}</button>
                                     <button type="button" onClick={() => setMobileView("collections")}>{t("collections")}</button>
                                     <button type="button" onClick={() => setMobileView("closures")}>{navLabel("Closures")}</button>
-                                    <LocaleLink href="/catalog" onClick={closeMobileMenu}>{t("fullCatalog")}</LocaleLink>
-                                    <LocaleLink href="/matrix" onClick={closeMobileMenu}>{t("buildYourBottle")}</LocaleLink>
+                                    <LocaleLink href="/catalog" onClick={closeMobileMenu}>{t("catalog")}</LocaleLink>
+                                    <LocaleLink href="/matrix" onClick={closeMobileMenu}>{t("buildYourBottleTitle")}</LocaleLink>
                                 </div>
                                 <div className={menuStyles.menuSecondary}>
                                     <LocaleLink href="/blog" onClick={closeMobileMenu}>{t("journal")}</LocaleLink>

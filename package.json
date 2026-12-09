@@ -82,7 +82,7 @@
     "@sanity/icons": "^3.7.4",
     "@sanity/image-url": "^1.2.0",
     "@sanity/vision": "^5.18.0",
-    "@sentry/nextjs": "^10.73.0",
+    "@sentry/nextjs": "^10.78.0",
     "@sparticuz/chromium": "^148.0.0",
     "ai": "^6.0.138",
     "class-variance-authority": "^0.7.1",
@@ -90,7 +90,7 @@
     "convex": "^1.32.0",
     "convex-helpers": "^0.1.114",
     "framer-motion": "^12.34.3",
-    "next": "^16.2.12",
+    "next": "^16.5.1",
     "next-intl": "^4.14.5",
     "next-sanity": "^12.1.6",
     "next-sitemap": "^4.2.3",
@@ -117,10 +117,14 @@
     "@vercel/frameworks": {
       "js-yaml": "^3.14.2"
     },
+    "cross-spawn": "^7.1.2",
+    "eslint-plugin-react-hooks": "7.0.1",
     "next": {
-      ".": "^16.2.12",
+      ".": "^16.5.1",
       "postcss": "^8.5.15"
     },
+    "proxy-addr": "^2.0.8",
+    "tar": "^8.1.5",
     "typeid-js": {
       "uuid": "^11.1.1"
     }
@@ -136,7 +140,7 @@
     "convex-test": "^0.0.56",
     "dotenv": "^17.3.1",
     "eslint": "^9",
-    "eslint-config-next": "^16.2.12",
+    "eslint-config-next": "16.2.12",
     "shadcn": "^3.8.5",
     "tailwindcss": "^4",
     "tsx": "^4.22.4",

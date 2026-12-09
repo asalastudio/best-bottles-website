@@ -45,6 +45,7 @@ export interface CartItem {
     capColor?: string | null;
     category?: string | null;
     neckThreadSize?: string | null;
+    imageUrl?: string | null;
     compatibleCount?: number;
     webPrice1pc?: number | null;
     webPrice10pc?: number | null;

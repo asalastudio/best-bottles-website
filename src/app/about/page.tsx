@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Award, Globe, Shield, Users } from "@/components/icons";
 import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 import { pageAlternates } from "@/i18n/metadata";
 
 export const metadata: Metadata = {
@@ -88,6 +89,7 @@ export default function AboutPage() {
                     </div>
                 </div>
             </section>
+            <Footer />
         </div>
     );
 }

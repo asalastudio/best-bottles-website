@@ -18,9 +18,9 @@
     --pdp-border-soft: #ece9e6;
     --pdp-border-strong: #d5d0cc;
     --pdp-divider: #e6e2df;
-    --pdp-gold: #9a7a48;
-    --pdp-secondary: #5d6b7e;
-    --pdp-muted: #8a93a0;
+    --pdp-gold: #7a5e32;
+    --pdp-secondary: #525e70;
+    --pdp-muted: #5b6472;
     --pdp-body: #4d5767;
     --pdp-green: #4f8a5b;
     --pdp-tile: #f8f7f5;
@@ -839,14 +839,6 @@
     color: var(--pdp-ink);
 }
 
-.buyFoot {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 11px;
-    color: var(--pdp-muted);
-}
-
 .askGrace {
     display: flex;
     align-items: center;
@@ -876,30 +868,6 @@
 
 .askGrace:hover .askGraceLink {
     color: var(--pdp-gold);
-}
-
-.caseLink {
-    color: var(--pdp-gold);
-    text-decoration: underline;
-    white-space: nowrap;
-    min-height: 24px;
-}
-
-.caseLink:disabled {
-    color: var(--pdp-muted);
-    text-decoration: none;
-    cursor: not-allowed;
-}
-
-.buyFootNote {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-}
-
-.buyFootNoteMobile {
-    display: none;
 }
 
 .error {
@@ -1695,18 +1663,6 @@
 
     .addButton {
         display: none;
-    }
-
-    .buyFoot {
-        font-size: 10.5px;
-    }
-
-    .buyFootNoteDesktop {
-        display: none;
-    }
-
-    .buyFootNoteMobile {
-        display: inline;
     }
 
     /* Set of: a bottom sheet instead of a popover. */

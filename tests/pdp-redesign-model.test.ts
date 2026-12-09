@@ -196,9 +196,9 @@ describe("copy", () => {
         expect(variantTitle("9 ml Clear Cylinder Bottle", null)).toBe("9 ml Clear Cylinder Bottle");
     });
 
-    it("reads stock and case pack for the status line", () => {
-        expect(statusLine(VARIANTS[0])).toEqual({ inStock: true, text: "In stock · ships in 1–3 business days · 724 per case" });
-        expect(statusLine(VARIANTS[4]).text).toBe("Out of stock · 724 per case");
+    it("reads stock for the status line, without the case count", () => {
+        expect(statusLine(VARIANTS[0])).toEqual({ inStock: true, text: "In stock · ships in 1–3 business days" });
+        expect(statusLine(VARIANTS[4])).toEqual({ inStock: false, text: "Out of stock" });
     });
 
     it("prices the active break", () => {

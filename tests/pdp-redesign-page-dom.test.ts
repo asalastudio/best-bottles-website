@@ -169,7 +169,10 @@ describe("redesigned product page", () => {
         expect(text('[data-testid="pdp-item-description"]')).toBe("Plastic roller copy.");
         expect(container.querySelector('[data-testid="pdp-item-bullets"]')).toBeNull();
         expect(container.querySelector('[data-testid="pdp-care-note"]')).toBeNull();
-        expect(text('[data-testid="pdp-status"]')).toContain("In stock · ships in 1–3 business days · 724 per case");
+        // An in-stock bottle shows no availability line, and the buy box no case count (Best Bottles, 2026-12-01).
+        expect(container.querySelector('[data-testid="pdp-status"]')).toBeNull();
+        expect(container.querySelector('[data-testid="pdp-add-case"]')).toBeNull();
+        expect(container.textContent).not.toMatch(/per case|Add a case|rate billed online/);
         expect(container.querySelectorAll('[data-testid="pdp-stage"] img[data-slot]').length).toBe(3);
         expect(container.querySelector('[data-testid="pdp-stage"]')?.getAttribute("data-view")).toBe("sidecar");
         expect(text('[data-testid="pdp-add"]')).toBe("Add to cart · $0.76");

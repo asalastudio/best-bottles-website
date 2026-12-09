@@ -6,7 +6,8 @@
  *
  *   node scripts/homepage/build-your-bottle-steps.mjs          # reads kits from NEXT_PUBLIC_CONVEX_URL (.env.local)
  *
- * Writes public/assets/homepage/build-steps/step-{1..4}.webp (960x600 on the tile bone, TILE).
+ * Writes public/assets/homepage/build-steps/choice-{shape,size,glass,top,cap}.webp (960x600 on the tile bone, TILE),
+ * one per choice in the builder (shape, size, glass, top, cap color).
  *
  * Some PSD layers were drawn over white: the 9 mL clear body is opaque white glass, and every 17-415
  * metal roller layer carries a flat white block below the seat (the fill is in the master PSD). Those
@@ -28,19 +29,21 @@ const TILE = "#efebe4";
 const W = 960, H = 600, BASELINE = 0.9, MAX_HEIGHT = 0.8, MAX_WIDTH = 0.86, GAP = 0.055;
 
 // Bare-glass heights (mm) from data/register/bodies.csv (live bestbottles.com dimensions).
-const BARE_MM = { "cylinder-9ml": 70, "cylinder-25ml": 83 };
+const BARE_MM = { "cylinder-9ml": 70, "cylinder-25ml": 83, "diva-30ml": 81, "circle-30ml": 74 };
 const KIT_BODY = { GBCyl9SpryBlk: "cylinder-9ml", GBCyl9MtlRollMattSl: "cylinder-9ml", GBcyl25SpryShnGl: "cylinder-25ml",
-    GBCyl25AnSpBlk: "cylinder-25ml", GBcyl25RdcrShnBlk: "cylinder-25ml", GBCyl25RdcrShnGl: "cylinder-25ml", GBcyl25RdcrBrwnLthr: "cylinder-25ml" };
+    GBCyl25AnSpBlk: "cylinder-25ml", GBcyl25RdcrShnBlk: "cylinder-25ml", GBCyl25RdcrShnGl: "cylinder-25ml", GBcyl25RdcrBrwnLthr: "cylinder-25ml",
+    GBDiva30AnSpBlk: "diva-30ml", GBCrcl30SpryBlk: "circle-30ml", GBCylAmb9SpryBlk: "cylinder-9ml", GBCylBlu9SpryBlk: "cylinder-9ml" };
 
 // [kit SKU, slots, blend]. Step 2 keeps the spray and roller tops at their true relative size; the vintage
 // bulb (65 mm wide) dwarfs them at one scale, so it is left out.
 const STEPS = [
     // fill: the tallest item's share of the height above the baseline, and the group's share of the width.
     // The number badge sits in the top-left corner, so nothing may reach it.
-    { file: "step-1.webp", fill: { h: 0.8, w: 0.86 }, items: [["GBCyl9SpryBlk", ["body"], "multiply"], ["GBcyl25SpryShnGl", ["body"]]] },
-    { file: "step-2.webp", fill: { h: 0.7, w: 0.8 }, items: [["GBCyl9SpryBlk", ["sprayer", "collar"]], ["GBCyl9MtlRollMattSl", ["roller"], "multiply", { clipAtSeat: 2 }]] },
-    { file: "step-3.webp", fill: { h: 0.6, w: 0.72 }, items: [["GBcyl25RdcrShnBlk", ["fitment"]], ["GBCyl25RdcrShnGl", ["fitment"]], ["GBcyl25RdcrBrwnLthr", ["fitment"]]] },
-    { file: "step-4.webp", fill: { h: 0.88, w: 0.86 }, items: [["GBcyl25SpryShnGl", ["diptube", "body", "overcap"]]] },
+    { file: "choice-shape.webp", fill: { h: 0.8, w: 0.86 }, items: [["GBcyl25SpryShnGl", ["body"], "multiply"], ["GBDiva30AnSpBlk", ["body"]], ["GBCrcl30SpryBlk", ["body"], "multiply"]] },
+    { file: "choice-size.webp", fill: { h: 0.8, w: 0.86 }, items: [["GBCyl9SpryBlk", ["body"], "multiply"], ["GBcyl25SpryShnGl", ["body"]]] },
+    { file: "choice-glass.webp", fill: { h: 0.8, w: 0.86 }, items: [["GBCyl9SpryBlk", ["body"], "multiply"], ["GBCylAmb9SpryBlk", ["body"]], ["GBCylBlu9SpryBlk", ["body"]]] },
+    { file: "choice-top.webp", fill: { h: 0.7, w: 0.8 }, items: [["GBCyl9SpryBlk", ["sprayer", "collar"]], ["GBCyl9MtlRollMattSl", ["roller"], "multiply", { clipAtSeat: 2 }]] },
+    { file: "choice-cap.webp", fill: { h: 0.6, w: 0.72 }, items: [["GBcyl25RdcrShnBlk", ["fitment"]], ["GBCyl25RdcrShnGl", ["fitment"]], ["GBcyl25RdcrBrwnLthr", ["fitment"]]] },
 ];
 
 const client = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL);

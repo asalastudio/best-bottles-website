@@ -102,10 +102,15 @@ export default function ShoppingHeader() {
                         <RegionSelector />
                     </div>
                 </div>
-                <LocaleLink href="/" className={styles.brand} aria-label={t('home')}><BrandWordmark tagline/></LocaleLink>
+                <LocaleLink href="/" className={styles.brand} aria-label={t('home')}><span aria-hidden="true"><BrandWordmark tagline/></span></LocaleLink>
                 <div className={styles.headerRight}>
                     <button type="button" className={styles.searchTrigger} aria-expanded={activeMega === 'search'} aria-controls="search-mega-menu" onClick={() => toggleMega('search')}><MagnifyingGlass size={18}/><span>{t('search')}</span></button>
-                    <button className={styles.grace} onClick={() => open()}>{t('askGrace')}</button>
+                    {/* A labelled box, so it reads as the place to get help (Best Bottles, 2026-09-17). Narrower desktops keep the short label. */}
+                    <button type="button" className={styles.grace} onClick={() => open()}>
+                        <GraceMark size={18}/>
+                        <span className={styles.graceText}><span className={styles.graceRole}>{t('graceRole')}</span><span className={styles.graceHint}>{t('graceHint')}</span></span>
+                        <span className={styles.graceShort}>{t('askGrace')}</span>
+                    </button>
                     <button type="button" className={styles.phoneSearchButton} aria-label={t('search')} aria-expanded={phoneSearch} aria-controls="header-search" onClick={() => setPhoneSearch(open => !open)}>{phoneSearch ? <X size={22}/> : <MagnifyingGlass size={22}/>}</button>
                     <LocaleLink className={styles.portal} href="/sign-in?redirect_url=%2Fportal" aria-label={t('signInPortal')}><User size={22}/></LocaleLink>
                     <button className={styles.cartButton} aria-label={isCartHydrated ? t('openCartWithCount', { count: itemCount }) : t('openCart')} onClick={() => setCart(true)}><ShoppingBag size={22}/>{isCartHydrated && itemCount > 0 && <span>{itemCount}</span>}</button>
@@ -113,8 +118,9 @@ export default function ShoppingHeader() {
             </div>
             <nav className={styles.nav} aria-label={t('mainNav')}>
                 <button type="button" aria-expanded={activeMega === 'families'} aria-controls="families-mega-menu" onClick={() => toggleMega('families')}>{t('bottleFamilies')} <CaretDown size={13}/></button>
+                <LocaleLink href="/catalog?category=Component" onFocus={() => setActiveMega(null)}>{t('closures')}</LocaleLink>
                 <button type="button" aria-expanded={activeMega === 'collections'} aria-controls="collections-mega-menu" onClick={() => toggleMega('collections')}>{t('collections')} <CaretDown size={13}/></button>
-                <LocaleLink href="/catalog" onFocus={() => setActiveMega(null)}>{t('fullCatalog')}</LocaleLink><LocaleLink href="/matrix" onFocus={() => setActiveMega(null)}>{t('buildYourBottle')}</LocaleLink><LocaleLink href="/blog" onFocus={() => setActiveMega(null)}>{t('journal')}</LocaleLink><LocaleLink href="/about" onFocus={() => setActiveMega(null)}>{t('about')}</LocaleLink>
+                <LocaleLink href="/catalog" onFocus={() => setActiveMega(null)}>{t('catalog')}</LocaleLink><LocaleLink href="/matrix" onFocus={() => setActiveMega(null)}>{t('buildYourBottleTitle')}</LocaleLink><LocaleLink href="/blog" onFocus={() => setActiveMega(null)}>{t('journal')}</LocaleLink><LocaleLink href="/about" onFocus={() => setActiveMega(null)}>{t('about')}</LocaleLink>
             </nav>
             {activeMega && <div className={styles.megaBackdrop} onClick={() => setActiveMega(null)} aria-hidden="true"/>}
             {activeMega === 'families' && <div className={styles.megaMenu} id="families-mega-menu">
@@ -145,8 +151,9 @@ export default function ShoppingHeader() {
                     <div className={styles.menuPrimary}>
                         <button type="button" onClick={() => setMenuView('families')}>{t('bottleFamilies')}</button>
                         <button type="button" onClick={() => setMenuView('collections')}>{t('collections')}</button>
-                        <LocaleLink href="/catalog" onClick={closeNavigation}>{t('fullCatalog')}</LocaleLink>
-                        <LocaleLink href="/matrix" onClick={closeNavigation}>{t('buildYourBottle')}</LocaleLink>
+                        <LocaleLink href="/catalog?category=Component" onClick={closeNavigation}>{t('closures')}</LocaleLink>
+                        <LocaleLink href="/catalog" onClick={closeNavigation}>{t('catalog')}</LocaleLink>
+                        <LocaleLink href="/matrix" onClick={closeNavigation}>{t('buildYourBottleTitle')}</LocaleLink>
                     </div>
                     <div className={styles.menuSecondary}>
                         <LocaleLink href="/blog" onClick={closeNavigation}>{t('journal')}</LocaleLink>

@@ -1,18 +1,19 @@
-/* Homepage Build Your Bottle: four numbered steps and a start button (Jordan's comp, 2026-09-25).
+/* Homepage Build Your Bottle: the builder's five choices as numbered tiles and a start button
+   (Jordan's comp, 2026-09-25; five tiles since 2026-12-04).
    Gold #8B6F42 carries white type at 4.7:1; the smaller gold type uses #7A6139 (5.3:1 on bone). */
 .section{--gold:#8b6f42;--gold-ink:#7a6139;--tile:#efebe4;--rule:#dcd2c2;max-width:1600px;margin:auto;padding:40px 4.5% 44px;color:#1c1c1e}
 .head{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 28px;margin-bottom:22px}
 .head h2{font-family:var(--font-editorial);font-weight:400;font-size:42px;line-height:1.05;letter-spacing:-.005em;text-transform:none;text-wrap:balance}
 .eyebrow{font-family:var(--font-brand);font-size:11.5px;font-weight:500;letter-spacing:.22em;text-transform:uppercase;color:var(--gold-ink)}
 .body{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 44px}
-.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:44px}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:36px}
 .step{position:relative;min-width:0}
-.step:not(:last-child)::after{content:"";position:absolute;top:calc(31.25% - 7px);right:-27px;width:9px;height:9px;border-top:1.5px solid #8a7a62;border-right:1.5px solid #8a7a62;transform:rotate(45deg)}
+.step:not(:last-child)::after{content:"";position:absolute;top:calc(31.25% - 7px);right:-23px;width:9px;height:9px;border-top:1.5px solid #8a7a62;border-right:1.5px solid #8a7a62;transform:rotate(45deg)}
 .stepLink{display:block;color:inherit;text-decoration:none}
 .media{position:relative;display:block;background:var(--tile);border-radius:3px;overflow:hidden}
 .media img{display:block;width:100%;height:auto;aspect-ratio:8/5;transition:transform .35s ease}
 .badge{position:absolute;top:10px;left:10px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--gold);color:#fff;font-family:var(--font-editorial);font-size:18px;line-height:1}
-.label{display:block;margin-top:13px;font-family:var(--font-editorial);font-size:20px;line-height:1.2}
+.label{display:block;margin-top:13px;font-family:var(--font-editorial);font-size:19px;line-height:1.2;text-wrap:balance}
 .stepLink:hover .media img{transform:scale(1.03)}
 .stepLink:hover .label{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
 .cta{align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:22px;padding-left:40px;border-left:1px solid var(--rule)}
@@ -31,6 +32,7 @@
 @media(max-width:760px){
   .steps{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 16px}
   .step::after{display:none}
+  .step:last-child{grid-column:1/-1;width:calc(50% - 8px);margin-inline:auto}
   .head h2{font-size:34px}
 }
 @media(max-width:640px){

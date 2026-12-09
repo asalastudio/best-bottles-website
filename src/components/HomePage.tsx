@@ -820,16 +820,20 @@ function SocialProof() {
     );
 }
 
-function EducationPreview({ educationPreview: edu }: { educationPreview?: HomepageData["educationPreview"] }) {
+function EducationPreview({ educationPreview: edu, latestArticles }: { educationPreview?: HomepageData["educationPreview"]; latestArticles?: HomepageData["latestArticles"] }) {
     const locale = useAppLocale();
     const t = useCopy("home");
-    const articles = edu?.featuredArticles?.length
-        ? edu.featuredArticles.map((a) => ({
+    // Every card opens the article it promotes: hand-picked articles first, else the newest published ones.
+    // The placeholder cards (which can only open the article list) show only when Sanity returns neither.
+    const picked = (edu?.featuredArticles ?? []).filter((a) => a?.slug);
+    const published = picked.length ? picked : (latestArticles ?? []).filter((a) => a?.slug);
+    const articles = published.length
+        ? published.map((a) => ({
             title: a.title,
             category: a.category ? (CATEGORY_LABELS[a.category] ?? a.category) : "Insights",
             excerpt: a.excerpt ?? fallbackArticleExcerpt(a.title, a.category ? (CATEGORY_LABELS[a.category] ?? a.category) : "Packaging"),
             img: a.image ? urlFor(a.image) : "/assets/Cylinder-BB.png",
-            slug: a.slug ? `/blog/${a.slug}` : "#",
+            slug: `/blog/${a.slug}`,
         }))
         : DEFAULT_ARTICLES;
 
@@ -885,7 +889,7 @@ export default function HomePage({ homepageData, browseData }: { homepageData: H
         <main className="min-h-screen">
             <ShoppingHeader />
             <CollectionShopping data={homepageData} browse={browseData} />
-            <EducationPreview educationPreview={homepageData?.educationPreview} />
+            <EducationPreview educationPreview={homepageData?.educationPreview} latestArticles={homepageData?.latestArticles} />
             <Footer />
         </main>
     );

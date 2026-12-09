@@ -275,6 +275,8 @@ export interface ResolvedVariant {
     productTitle: string;
     available: boolean;
     price: string;
+    /** Max orderable quantity when Shopify tracks inventory with inventoryPolicy=DENY; null when untracked or CONTINUE. */
+    maxOrderableQuantity?: number | null;
 }
 
 export interface CheckoutVariantState {
@@ -282,6 +284,24 @@ export interface CheckoutVariantState {
     sku: string;
     available: boolean;
     price: string;
+    /** Max orderable quantity when Shopify tracks inventory with inventoryPolicy=DENY; null when untracked or CONTINUE. */
+    maxOrderableQuantity?: number | null;
+}
+
+function computeMaxOrderableQuantity(node: {
+    inventoryQuantity?: number | null;
+    inventoryPolicy?: string | null;
+    inventoryItem?: { tracked?: boolean | null } | null;
+}): number | null {
+    if (
+        node.inventoryItem?.tracked === true
+        && node.inventoryPolicy === "DENY"
+        && typeof node.inventoryQuantity === "number"
+        && Number.isFinite(node.inventoryQuantity)
+    ) {
+        return Math.max(0, Math.floor(node.inventoryQuantity));
+    }
+    return null;
 }
 
 /**
@@ -307,6 +327,9 @@ export async function resolveCheckoutVariantsByIds(
             sku: string;
             availableForSale: boolean;
             price: string;
+            inventoryQuantity?: number | null;
+            inventoryPolicy?: string | null;
+            inventoryItem?: { tracked?: boolean | null } | null;
             product: {
                 status: string;
                 publishedAt: string | null;
@@ -320,6 +343,9 @@ export async function resolveCheckoutVariantsByIds(
                     sku
                     availableForSale
                     price
+                    inventoryQuantity
+                    inventoryPolicy
+                    inventoryItem { tracked }
                     product { status publishedAt }
                 }
             }
@@ -331,6 +357,7 @@ export async function resolveCheckoutVariantsByIds(
 
     return data.nodes.flatMap((node) => {
         if (!node) return [];
+        const maxOrderableQuantity = computeMaxOrderableQuantity(node);
         return [{
             variantId: numericId(node.id),
             sku: node.sku,
@@ -338,7 +365,9 @@ export async function resolveCheckoutVariantsByIds(
             available:
                 node.availableForSale === true
                 && node.product.status === "ACTIVE"
-                && Boolean(node.product.publishedAt),
+                && Boolean(node.product.publishedAt)
+                && (maxOrderableQuantity === null || maxOrderableQuantity > 0),
+            ...(maxOrderableQuantity !== null ? { maxOrderableQuantity } : {}),
         }];
     });
 }
@@ -358,6 +387,9 @@ export async function resolveVariantsBySkus(
                             sku: string;
                             availableForSale: boolean;
                             price: string;
+                            inventoryQuantity?: number | null;
+                            inventoryPolicy?: string | null;
+                            inventoryItem?: { tracked?: boolean | null } | null;
                             product: {
                                 id: string;
                                 title: string;
@@ -376,6 +408,9 @@ export async function resolveVariantsBySkus(
                                 sku
                                 availableForSale
                                 price
+                                inventoryQuantity
+                                inventoryPolicy
+                                inventoryItem { tracked }
                                 product { id title status publishedAt }
                             }
                         }
@@ -386,6 +421,7 @@ export async function resolveVariantsBySkus(
 
             const node = data.productVariants.edges.find((edge) => edge.node.sku === sku)?.node;
             if (node) {
+                const maxOrderableQuantity = computeMaxOrderableQuantity(node);
                 resolved.push({
                     sku: node.sku || sku,
                     variantId: numericId(node.id),
@@ -395,8 +431,10 @@ export async function resolveVariantsBySkus(
                     available:
                         node.availableForSale === true
                         && node.product.status === "ACTIVE"
-                        && Boolean(node.product.publishedAt),
+                        && Boolean(node.product.publishedAt)
+                        && (maxOrderableQuantity === null || maxOrderableQuantity > 0),
                     price: node.price,
+                    ...(maxOrderableQuantity !== null ? { maxOrderableQuantity } : {}),
                 });
             }
         } catch (err) {

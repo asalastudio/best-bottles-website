@@ -24,6 +24,7 @@ const ladder = [
     { minQty: 4320, unitPrice: 0.47, totalPrice: 2021.76 },
 ];
 const tiers = tiersFor({ webPrice1pc: 0.6, priceTiers: ladder } as unknown as ProductVariant);
+const honoredTiers = tiers.map((tier) => ({ ...tier, appliesAtCheckout: true }));
 const formatPrice = (usd: number) => `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 let host: HTMLDivElement | null = null;
@@ -36,25 +37,28 @@ afterEach(() => {
 });
 
 /** The page's side of the contract: it keeps the total piece count and prices it at the active break. */
-function Harness({ onQty, caseQuantity }: { onQty: PdpBuyBoxProps["onQty"]; caseQuantity: number | null }) {
+function Harness({ onQty, honored = false }: { onQty: PdpBuyBoxProps["onQty"]; honored?: boolean }) {
     const [qty, setQty] = useState(1);
-    const rate = [...tiers].reverse().find((tier) => qty >= tier.minQty)?.unitPrice ?? 0.6;
+    const activeTiers = honored ? honoredTiers : tiers;
+    const rate = honored
+        ? ([...activeTiers].reverse().find((tier) => qty >= tier.minQty)?.unitPrice ?? 0.6)
+        : 0.6;
     return createElement(PdpBuyBox, {
         swatchStyle: {}, selectionName: "Clear glass · Black Dot cap",
         rollers: [], activeRoller: null, rollerImages: {}, onRoller: vi.fn(),
-        tiers, qty,
+        tiers: activeTiers, qty,
         onQty: (next, source) => { onQty(next, source); setQty(next); },
-        unitPrice: rate, lineTotal: rate * qty,
-        addState: "add", onAdd: vi.fn(), addedQty: null, caseQuantity, formatPrice,
+        unitPrice: rate, lineTotal: Math.round(rate * qty * 100) / 100,
+        addState: "add", onAdd: vi.fn(), addedQty: null, formatPrice,
     });
 }
 
-function render(caseQuantity: number | null = 845) {
+function render(honored = false) {
     const onQty = vi.fn();
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    act(() => root!.render(createElement(Harness, { onQty, caseQuantity })));
+    act(() => root!.render(createElement(Harness, { onQty, honored })));
     return onQty;
 }
 
@@ -65,8 +69,25 @@ const options = () => [...host!.querySelectorAll<HTMLButtonElement>("[data-testi
 const plus = () => host!.querySelector<HTMLButtonElement>("button[aria-label='Increase quantity']")!;
 
 describe("product-page Set of × quantity (legacy format, 20 Nov 2026)", () => {
-    it("lists each pack as the legacy menu does, from the published pack totals", () => {
-        render();
+    it("bills the 1-pc online rate matching Cart & Shopify when volume tiers are not honored at checkout", () => {
+        const onQty = render(false);
+        click($("pdp-pack-toggle"));
+        expect(options().map((option) => option.firstElementChild?.textContent)).toEqual([
+            "Set of 1 – $0.60 each",
+            "Set of 12 – $7.20 ($0.60 each)",
+            "Set of 144 – $86.40 ($0.60 each)",
+            "Set of 864 – $518.40 ($0.60 each)",
+            "Set of 4,320 – $2,592.00 ($0.60 each)",
+        ]);
+        expect(options()[2].textContent).toContain("$0.54/ea on quote");
+        click(options()[2]);
+        expect(onQty).toHaveBeenLastCalledWith(144, "tier");
+        expect($("pdp-pack-toggle").textContent).toContain("Set of 144 · $0.60 each");
+        expect($("pdp-add").textContent).toBe("Add to cart · $86.40");
+    });
+
+    it("lists each pack from published pack totals when checkout honors volume tiers", () => {
+        render(true);
         expect($("pdp-pack-toggle").textContent).toContain("Set of 1 · $0.60 each");
         expect($("pdp-total-qty").textContent).toBe("Total quantity: 1 pc");
         click($("pdp-pack-toggle"));
@@ -79,8 +100,8 @@ describe("product-page Set of × quantity (legacy format, 20 Nov 2026)", () => {
         ]);
     });
 
-    it("picking 144 starts at one pack: 144 pieces to the page, qty 1, priced at the pack", () => {
-        const onQty = render();
+    it("picking 144 starts at one pack: 144 pieces to the page, qty 1, priced at the pack when honored", () => {
+        const onQty = render(true);
         click($("pdp-pack-toggle"));
         click(options()[2]);
         expect(onQty).toHaveBeenLastCalledWith(144, "tier");
@@ -97,31 +118,16 @@ describe("product-page Set of × quantity (legacy format, 20 Nov 2026)", () => {
         expect($("pdp-add").textContent).toBe("Add to cart · $155.52");
     });
 
-    it("prices the 4,320 pack at its published total, not 4,320 × the rounded rate", () => {
-        render();
+    it("prices the 4,320 pack at its published total when honored, not 4,320 × the rounded rate", () => {
+        render(true);
         click($("pdp-pack-toggle"));
         click(options()[4]);
         expect($("pdp-add").textContent).toBe("Add to cart · $2,021.76");
     });
 
-    it("the case link sets a total that is not a pack: Set of 1 × 845", () => {
-        const onQty = render(845);
-        click($("pdp-pack-toggle"));
-        click(options()[2]);
-        click($("pdp-add-case"));
-        // From one set of 144, a case adds 845 more pieces.
-        expect(onQty).toHaveBeenLastCalledWith(989, "case");
-        expect($("pdp-pack-toggle").textContent).toContain("Set of 1");
-        expect(qtyInput().value).toBe("989");
-        expect($("pdp-total-qty").textContent).toBe("Total quantity: 989 pcs");
-    });
-
-    it("the case link from one piece reads back as Set of 1 with qty 845", () => {
-        const onQty = render(845);
-        click($("pdp-add-case"));
-        expect(onQty).toHaveBeenLastCalledWith(845, "case");
-        expect($("pdp-pack-toggle").textContent).toContain("Set of 1");
-        expect(qtyInput().value).toBe("845");
-        expect($("pdp-total-qty").textContent).toBe("Total quantity: 845 pcs");
+    it("shows no case link and no rate note under Add to Cart (Best Bottles, 2026-12-01)", () => {
+        render(false);
+        expect(host!.querySelector('[data-testid="pdp-add-case"]')).toBeNull();
+        expect(host!.textContent).not.toMatch(/Add a case|per case|rate billed online|confirmed on a quote/i);
     });
 });
