@@ -21,9 +21,10 @@ const headCell =
 /**
  * A product thumbnail that yields rather than shouts.
  *
- * Many rows still carry Shopify URLs for files that were deleted, so a 404 is
- * ordinary here. A grid of broken-image glyphs reads as a broken page, so a
- * failed load falls back to a plain tile. Plain <img> rather than next/image:
+ * The row's image comes through the card's chain (approved hero, plate,
+ * reconciled local image, usable Convex URL); only the last step can still be
+ * a Shopify file that was deleted. A grid of broken-image glyphs reads as a
+ * broken page, so a failed load falls back to a plain tile. Plain <img> rather than next/image:
  * these URLs span several hosts, and routing them through /_next/image buys
  * nothing for a 44px tile while adding a host allowlist to maintain.
  */
@@ -81,7 +82,7 @@ function QuantityStepper({
                 inputMode="numeric"
                 disabled={disabled}
                 onChange={(e) => onChange(clamp(Number(e.target.value)))}
-                className="w-12 h-8 text-center font-sans text-[13px] tabular-nums bg-transparent border-0 outline-none text-[color:var(--color-text-primary)] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                className="w-12 h-8 text-center font-sans text-[13px] tabular-nums bg-transparent border-0 text-[color:var(--color-text-primary)] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
             <button
                 type="button"
@@ -214,7 +215,7 @@ export default function CatalogLineItems({
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runSearch(term); } }}
                     placeholder="Search the catalogue — SKU, capacity, colour, family"
                     aria-label="Search the catalogue"
-                    className="h-11 flex-1 rounded-md border px-3 font-sans text-[16px] outline-none sm:h-9 sm:text-[13px]"
+                    className="h-11 flex-1 rounded-md border px-3 font-sans text-[16px] sm:h-9 sm:text-[13px]"
                     style={{
                         borderColor: "var(--color-rule)",
                         background: "var(--color-surface)",

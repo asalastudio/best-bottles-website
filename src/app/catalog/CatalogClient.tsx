@@ -1,13 +1,15 @@
 "use client";
 
+import { catalogCardImageLoading } from "@/lib/products/catalog-card-image";
+import { rectangleApplicatorGlass } from "@/lib/products/rectangle-applicator";
 import { useRegion } from "@/components/RegionProvider";
 
 import { getShopCollection } from "@/lib/shopCollections";
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Image from "next/image";
 import LocaleLink from "@/components/LocaleLink";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
     MagnifyingGlass as Search, X, Package, CaretDown as ChevronDown, CaretUp as ChevronUp,
     SlidersHorizontal, ArrowsDownUp as ArrowUpDown, SquaresFour as LayoutGrid, List, Plus, Minus, ShoppingCart, ChatCircle as MessageCircle, Sparkles,
@@ -17,7 +19,8 @@ import Navbar from "@/components/Navbar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import CatalogProductGrid from "@/components/catalog/CatalogProductGrid";
 import { useGrace } from "@/components/useGrace";
-import { getCatalogHero, getCatalogHeroProductHref, resolveLiveCatalogCardHero, type CatalogHero } from "@/lib/products/catalog-heroes";
+import { getCatalogHero, getCatalogHeroProductHref, registerCatalogHeroes, resolveLiveCatalogCardHero, type CatalogHero, type CatalogHeroSubset } from "@/lib/products/catalog-heroes";
+import { resolveCatalogLineThumbnail } from "@/lib/products/catalog-line-items";
 import { isOneMlVialGroup, oneMlVialApplicator } from "@/lib/products/one-ml-vial-applicators";
 import { isOptimizableImageUrl } from "@/lib/products/optimizable-image";
 import CatalogCardPreview from "@/components/catalog/CatalogCardPreview";
@@ -137,6 +140,8 @@ export interface CatalogSearchResult {
     nextCursor: string | null;
     primarySkus: CatalogGroupPrimarySku[];
     variantPreviewRows: CatalogGroupVariantPreviewData[];
+    /** Hero rows for the SKUs this result lists (catalog-heroes.server.ts). */
+    catalogHeroes?: CatalogHeroSubset;
 }
 
 interface Facets {
@@ -282,6 +287,9 @@ function ProductGroupCard({
     const defaultCap = previews.find((variant) => defaultSku && (variant.websiteSku === defaultSku || variant.graceSku === defaultSku)) ?? previews[0] ?? null;
     const [pickedCapId, setPickedCapId] = useState<string | null>(null);
     const pickedCap = previews.find((variant) => variant.id === pickedCapId && variant.id !== defaultCap?.id && capPurchases[variant.id]) ?? null;
+    // The picked finish's own approved photograph, for cards whose hero has no
+    // calibrated cap swap (see CatalogCardPreview).
+    const pickedHero = pickedCap?.websiteSku ? getCatalogHero(group.slug, [pickedCap], pickedCap.websiteSku) : null;
     const purchaseVariant = pickedCap ? capPurchases[pickedCap.id] : defaultPurchase;
     const capKind = COMPONENT_CATEGORIES.has(group.category) ? null : catalogCapKind(group.applicatorTypes ?? [], previews);
     const capPhoto = useCatalogCapPhotos({ capKind, neck: group.neckThreadSize, variants: previews });
@@ -293,22 +301,21 @@ function ProductGroupCard({
     const cardSpecs = [
         group.capacityMl != null ? `${group.capacityMl} ml` : group.capacity?.replace(/\s*\([^)]*\)/g, ""),
         neckLabel,
-        displayHero?.bottleColor ?? group.color,
+        rectangleApplicatorGlass(purchaseVariant?.websiteSku) ?? displayHero?.bottleColor ?? group.color,
         catalogFitmentLabel(soldRow?.applicator ?? purchaseVariant?.applicator, soldRow?.ballMaterial),
     ].filter(Boolean).join(" · ");
 
     return (
-        <motion.article
-            initial={{ opacity: 0, y: 10 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-50px" }}
-            transition={{ duration: 0.5, delay: Math.min(index * 0.03, 0.3) }}
+        // Plain <article>: an opacity-0 entrance kept every card (and the LCP
+        // image) invisible in the server HTML until hydration and scroll.
+        <article
             className="group/catalog-card relative flex h-full flex-col bg-white focus-within:z-10 has-[[role=listbox]]:z-20 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#9a7a48] has-[:focus-visible]:outline-offset-[-2px]"
             data-testid="catalog-card"
         >
             <CatalogCardPreview
                 title={customerDisplayName}
                 catalogHero={assembledVialImage ? null : displayHero}
+                selectedHero={pickedHero}
                 imageUrl={assembledVialImage ?? defaultImageUrl}
                 heroHoverImageUrl={assembledVialImage ? null : group.heroHoverImageUrl}
                 href={pickedCap ? productCardVariantHref(href, pickedCap) : href}
@@ -316,6 +323,7 @@ function ProductGroupCard({
                 family={group.family}
                 slug={group.slug}
                 selected={pickedCap}
+                imageLoading={catalogCardImageLoading(index)}
             />
             <div className="flex flex-1 flex-col gap-2.5 px-[18px] pb-[18px] pt-3.5">
                 <LocaleLink href={pickedCap ? productCardVariantHref(href, pickedCap) : href} className="flex flex-col gap-1 focus-visible:outline-none">
@@ -346,7 +354,7 @@ function ProductGroupCard({
                     }}
                 />
             </div>
-        </motion.article>
+        </article>
     );
 }
 
@@ -405,6 +413,14 @@ function lineItemProductHref({
     return `/products/${slug}${qs ? `?${qs}` : ""}`;
 }
 
+/** True once a result set arrived after hydration (a filter change, load more). Server-rendered
+ * rows paint at full opacity so the first paint, and the LCP image, never wait for JavaScript;
+ * later sets keep the fade-in as an enhancement. */
+const ResultEntranceContext = createContext(false);
+
+/** The canonical URL form of a catalog state: what the server rendered, and what a fetch answers. */
+const catalogStateKey = (f: CatalogFilters, s: SortValue, v: ViewMode) => filtersToParams(f, s, v).toString();
+
 function LineItemRow({
     group,
     sku,
@@ -424,6 +440,7 @@ function LineItemRow({
     primaryGraceSku?: string | null;
     primaryWebsiteSku?: string | null;
 }) {
+    const entrance = useContext(ResultEntranceContext);
     const { formatPrice: money } = useRegion();
     const formatPrice = (price: number | null | undefined): string => (price ? money(price) : "—");
     const [quantity, setQuantity] = useState(1);
@@ -440,7 +457,7 @@ function LineItemRow({
 
     return (
         <motion.tr
-            initial={{ opacity: 0 }}
+            initial={entrance ? { opacity: 0 } : false}
             animate={{ opacity: 1 }}
             transition={{ delay: Math.min(index * 0.02, 0.3) }}
             className="border-b border-champagne/30 hover:bg-travertine/50 transition-colors group"
@@ -449,7 +466,7 @@ function LineItemRow({
             <td className="py-3 px-4">
                 <LocaleLink href={href} className="flex items-center gap-4">
                     <div
-                        className="w-14 h-14 shrink-0 bg-travertine rounded border border-champagne/40 flex items-center justify-center overflow-hidden relative"
+                        className="w-14 h-14 shrink-0 bg-[#f5f3ef] flex items-center justify-center overflow-hidden relative"
                         data-bb-image-audit="catalog-line-item"
                         data-bb-family={group.family ?? undefined}
                         data-bb-product-group-slug={group.slug}
@@ -466,7 +483,7 @@ function LineItemRow({
                                 data-bb-product-group-slug={group.slug}
                                 data-bb-grace-sku={primaryGraceSku ?? undefined}
                                 data-bb-website-sku={primaryWebsiteSku ?? sku}
-                                className="object-contain p-1"
+                                className="object-contain"
                                 sizes="56px"
                                 unoptimized={!isOptimizableImageUrl(thumbnailUrl)}
                             />
@@ -496,7 +513,7 @@ function LineItemRow({
             {/* Capacity */}
             <td className="py-3 px-4 text-center">
                 <span className="text-xs text-obsidian">
-                    {group.capacity && group.capacity !== "0 ml (0 oz)" ? group.capacity : "—"}
+                    {group.capacity && !/^0\s*ml\b/i.test(group.capacity.trim()) ? group.capacity : "—"}
                 </span>
             </td>
 
@@ -543,7 +560,7 @@ function LineItemRow({
                             type="number"
                             value={quantity}
                             onChange={(e) => setQuantity(Math.max(1, Math.min(9999, parseInt(e.target.value) || 1)))}
-                            className="w-10 text-center text-xs font-medium text-obsidian bg-transparent border-0 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-10 text-center text-xs font-medium text-obsidian bg-transparent border-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             min={1}
                             max={9999}
                         />
@@ -590,6 +607,7 @@ function LineItemMobileCard({
     primaryGraceSku?: string | null;
     primaryWebsiteSku?: string | null;
 }) {
+    const entrance = useContext(ResultEntranceContext);
     const { formatPrice: money } = useRegion();
     const formatPrice = (price: number | null | undefined): string => (price ? money(price) : "—");
     const [expanded, setExpanded] = useState(false);
@@ -612,7 +630,7 @@ function LineItemMobileCard({
 
     return (
         <motion.div
-            initial={{ opacity: 0 }}
+            initial={entrance ? { opacity: 0 } : false}
             animate={{ opacity: 1 }}
             transition={{ delay: Math.min(index * 0.02, 0.3) }}
             className="bg-white border border-champagne/40 overflow-hidden"
@@ -620,7 +638,7 @@ function LineItemMobileCard({
             <div className="flex items-stretch gap-3 p-3">
                 <LocaleLink
                     href={href}
-                    className="relative block h-[112px] w-[112px] shrink-0 overflow-hidden bg-[#f0ebe3]"
+                    className="relative block h-[112px] w-[112px] shrink-0 overflow-hidden bg-[#f5f3ef]"
                     aria-label={`View ${customerDisplayName}`}
                     data-bb-image-audit="catalog-mobile-line-item"
                     data-bb-family={group.family ?? undefined}
@@ -704,7 +722,7 @@ function LineItemMobileCard({
                                 <div className="bg-bone rounded px-2 py-1.5">
                                     <p className="text-[9px] text-slate uppercase tracking-wider mb-0.5">Capacity</p>
                                     <p className="text-xs text-obsidian font-medium">
-                                        {group.capacity && group.capacity !== "0 ml (0 oz)" ? group.capacity : "—"}
+                                        {group.capacity && !/^0\s*ml\b/i.test(group.capacity.trim()) ? group.capacity : "—"}
                                     </p>
                                 </div>
                                 <div className="bg-bone rounded px-2 py-1.5">
@@ -733,7 +751,7 @@ function LineItemMobileCard({
                                         type="number"
                                         value={quantity}
                                         onChange={(e) => setQuantity(Math.max(1, Math.min(9999, parseInt(e.target.value) || 1)))}
-                                        className="w-10 text-center text-xs font-medium text-obsidian bg-transparent border-0 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                        className="w-10 text-center text-xs font-medium text-obsidian bg-transparent border-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                         min={1}
                                         max={9999}
                                     />
@@ -942,12 +960,23 @@ export default function CatalogClient({
     const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
     const [searchInput, setSearchInput] = useState(initialState.filters.search);
     const [rawResult, setActiveResult] = useState<CatalogSearchResult>(initialResult);
+    // The server sends only the hero rows its result lists (catalog-heroes.server.ts).
+    registerCatalogHeroes(initialResult.catalogHeroes);
+    registerCatalogHeroes(rawResult.catalogHeroes);
     // Atomizer finishes read as separate products: one card per SKU (see variant-cards.ts).
     const activeResult = useMemo(() => expandVariantCards(rawResult), [rawResult]);
     const [isFetchingCatalog, setIsFetchingCatalog] = useState(false);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [queryError, setQueryError] = useState<string | null>(null);
     const [retryNonce, setRetryNonce] = useState(0);
+    // The URL as the browser sees it now: filter changes commit with history.pushState (no
+    // server round trip), and back/forward or Grace moves it; Next keeps this in step.
+    const liveSearchParams = useSearchParams();
+    // The state the displayed result answers. The sync effect below records the server-rendered
+    // state on mount (effects run in order), so the search effect has nothing to fetch until the
+    // wanted state differs. (A plain initial value: the React Compiler lint rejects a call here.)
+    const resultKeyRef = useRef("");
+    const retryRef = useRef(0);
     const catalogGenerationRef = useRef(0);
     const loadMoreLockRef = useRef(false);
     const loadMoreAbortRef = useRef<AbortController | null>(null);
@@ -967,8 +996,25 @@ export default function CatalogClient({
         setViewMode(urlState.view);
         setSearchInput(urlState.filters.search);
         setActiveResult(initialResult);
+        resultKeyRef.current = catalogStateKey(urlState.filters, urlState.sort, urlState.view);
         setIsLoadingMore(false);
     }, [initialSearchParams, initialResult]);
+
+    // Back/forward and other client-side URL moves: when the URL itself changes, adopt its state;
+    // the search effect below fetches it when the displayed result is for a different state.
+    // (State changes that have not reached the URL yet must not be undone here.)
+    const lastLiveSearchRef = useRef(liveSearchParams.toString());
+    useEffect(() => {
+        const live = liveSearchParams.toString();
+        if (live === lastLiveSearchRef.current) return;
+        lastLiveSearchRef.current = live;
+        const urlState = paramsToFilters(new URLSearchParams(live));
+        if (catalogStateKey(urlState.filters, urlState.sort, urlState.view) === catalogStateKey(filters, sortBy, viewMode)) return;
+        setFilters(urlState.filters); // eslint-disable-line react-hooks/set-state-in-effect
+        setSortBy(urlState.sort);
+        setViewMode(urlState.view);
+        setSearchInput(urlState.filters.search);
+    }, [liveSearchParams, filters, sortBy, viewMode]);
 
     // Sync URL when filters/sort/view change
     const pushToUrl = useCallback(
@@ -977,9 +1023,11 @@ export default function CatalogClient({
             if (filtersAreEmpty(f)) params.set("scope", "all");
             const qs = params.toString();
             const path = localizeHref(locale, stripLocalePrefix(pathname));
-            router.push(`${path}${qs ? `?${qs}` : ""}`, { scroll: false });
+            // A history entry without a server round trip: the search effect fetches the results,
+            // so a filter change costs one request instead of a navigation plus a POST.
+            window.history.pushState(null, "", `${path}${qs ? `?${qs}` : ""}`);
         },
-        [router, pathname, locale],
+        [pathname, locale],
     );
 
     // Lock body scroll for mobile filter
@@ -1127,6 +1175,17 @@ export default function CatalogClient({
 
         return next;
     }, [variantPreviewRows, visibleProducts, skuMap]);
+    // The line-item rows resolve their image as the card does (approved hero,
+    // plate, reconciled local, usable Convex URL) through the shared resolver,
+    // so the two views agree on every group.
+    const lineItemThumbnailMap = useMemo(() => {
+        const next = new Map<string, string>();
+        for (const group of visibleProducts) {
+            const url = resolveCatalogLineThumbnail(group, variantSourceMap.get(group._id) ?? [], skuMap.get(group._id));
+            if (url) next.set(group._id, url);
+        }
+        return next;
+    }, [visibleProducts, variantSourceMap, skuMap]);
     const customerNameMap = useMemo(() => {
         const groupById = new Map(visibleProducts.map((group) => [group._id, group]));
         const next = new Map<string, string>();
@@ -1229,6 +1288,11 @@ export default function CatalogClient({
     }, [interpretedFrom, viewMode, router, locale, pathname]);
 
     useEffect(() => {
+        const wanted = catalogStateKey(filters, sortBy, viewMode);
+        // The server rendered this exact state (first paint, or a navigation that carried a new
+        // initialResult): nothing to fetch. A retry always fetches.
+        if (wanted === resultKeyRef.current && retryNonce === retryRef.current) return;
+        retryRef.current = retryNonce;
         const controller = new AbortController();
         const generation = ++catalogGenerationRef.current;
         loadMoreAbortRef.current?.abort();
@@ -1250,6 +1314,7 @@ export default function CatalogClient({
         }), controller.signal)
             .then((result) => {
                 if (generation !== catalogGenerationRef.current) return;
+                resultKeyRef.current = wanted;
                 setActiveResult(result as CatalogSearchResult);
             })
             .catch((error) => {
@@ -1452,6 +1517,7 @@ export default function CatalogClient({
     );
 
     return (
+        <ResultEntranceContext.Provider value={rawResult !== initialResult}>
         <main className="min-h-screen bg-[#faf9f7] pt-[82px] font-sans text-[#1c1c1e] lg:pt-[120px]">
             <Navbar variant="catalog" initialSearchValue={filters.search || undefined} hideSearch />
             <div className="lg:hidden">
@@ -1507,7 +1573,7 @@ export default function CatalogClient({
                                     if (e.key === "Enter") submittedSearchRef.current = e.currentTarget.value.trim();
                                 }}
                                 placeholder={t("searchPlaceholder")}
-                                className="w-full bg-transparent text-base text-[#1c1c1e] placeholder:text-[#8a93a0] focus:outline-none lg:text-[13px] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+                                className="w-full bg-transparent text-base text-[#1c1c1e] placeholder:text-[#8a93a0] lg:text-[13px] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
                                 aria-label={t("searchProducts")}
                                 data-testid="catalog-search-input"
                             />
@@ -1674,7 +1740,7 @@ export default function CatalogClient({
                                         }}
                                         className="min-h-11 flex-[2] bg-[#1c1c1e] py-3 text-[12px] font-medium uppercase tracking-[0.14em] text-white"
                                     >
-                                        {isLoading ? "Loading results" : `Show ${totalCount} ${totalCount === 1 ? "product" : "products"}`}
+                                        {isFetchingCatalog ? "Updating results…" : `Show ${totalCount} ${totalCount === 1 ? "product" : "products"}`}
                                     </button>
                                 </div>
                             </motion.div>
@@ -1848,7 +1914,7 @@ export default function CatalogClient({
                                                 groups={visibleProducts}
                                                 skuMap={skuMap}
                                                 applicatorParam={visualApplicatorParam}
-                                                thumbnailMap={catalogThumbnailMap}
+                                                thumbnailMap={lineItemThumbnailMap}
                                                 displayNameMap={customerNameMap}
                                                 primarySkuMetaMap={primarySkuMetaMap}
                                             />
@@ -1861,7 +1927,7 @@ export default function CatalogClient({
                                             groups={visibleProducts}
                                             skuMap={skuMap}
                                             applicatorParam={visualApplicatorParam}
-                                            thumbnailMap={catalogThumbnailMap}
+                                            thumbnailMap={lineItemThumbnailMap}
                                             displayNameMap={customerNameMap}
                                             primarySkuMetaMap={primarySkuMetaMap}
                                         />
@@ -1903,5 +1969,6 @@ export default function CatalogClient({
 
             <BackToTop />
         </main>
+        </ResultEntranceContext.Provider>
     );
 }

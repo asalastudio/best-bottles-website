@@ -13,14 +13,18 @@
  * full-canvas layers (box = the canvas); register parts carry a real box.
  * Nothing here reads pixels or Convex.
  */
+import { registeredGlassSizing } from "./catalog-scale";
+import type { PdpGlassSizing } from "@/lib/products/pdp-stage-frame";
 import { compose, footY, frameFromDatum, type Frame, type LayerGeometry, type PlateGeometry } from "./compose";
 import { stackedExplodeOffsets } from "@/lib/products/exploded-stack";
 import { ELEGANT_PHOTO_BODIES } from "./elegant-photo-bodies";
-import { detachedOvercap } from "./detached-overcaps";
+import { CYLINDER9_OVERCAP_MASTER, detachedOvercap } from "./detached-overcaps";
 import type { DetachedLook } from "@/lib/products/kit-frame";
 import { CYLINDER9_PILOT_LAYER_HASHES } from "./cylinder9-pilot-layers";
 import { closureDropMm, closureSeatSignature } from "./seat-drops";
 import { heroTube, type HeroTubeLayer } from "./dip-tubes";
+import { withCylinder25LotionTube } from "./cylinder-lotion-tube";
+import { withCylinder25CopperOvercap } from "./cylinder25-copper-overcap";
 
 export type StageDatum = { axisX: number; seatY: number; baselineY: number };
 /** The slots a kit part can occupy (convex/productKits.ts and the register's registerSlotV agree). */
@@ -99,6 +103,9 @@ export type RegisterStagePayload = {
 // ---------- the kit shape both stages draw ----------
 
 export type RegisterKitPart = {
+    /** Optical attenuation for a seated tube behind frosted glass. */
+    opacity?: number;
+    blendMode?: "multiply";
     slot: KitSlot;
     variantKey: string | null;
     zOrder: number;
@@ -147,6 +154,7 @@ export type RegisterKit = {
     three: null;
     conflicts: string[];
     register: RegisterKitMeta;
+    glassSizing?: PdpGlassSizing;
 };
 
 type PlacedLayer = RegisterLayer & { componentId: string; role: string };
@@ -222,6 +230,26 @@ export function kitFromRegister(
             ...(layer?.usage === "seated" ? { views: ["sidecar", "capon"] as StageViewName[] } : layer?.usage === "exploded" ? { views: ["exploded"] as StageViewName[] } : {}),
         };
     });
+    if (assembly.plateKey === "boston-round-30ml-20-400|Clear") {
+        parts = parts.map(part => {
+            if (part.slot !== "pipette" || part.componentId !== "CMP-DRP-BKGD-20400-76") return part;
+            const collar = parts.find(candidate => candidate.slot === "fitment" && candidate.componentId === part.componentId);
+            if (!collar) return part;
+            const top = collar.bounds.bottom - 2;
+            const bottom = part.bounds.bottom;
+            if (bottom <= top) return part;
+            const width = 48;
+            const x = (collar.bounds.left + collar.bounds.right - width) / 2;
+            return {
+                ...part,
+                image: { ...part.image, url: "/images/register/tubes/boston-30ml-glass-pipette-regenerated.webp", width: 87, height: 2119 },
+                box: { x, y: top, width, height: bottom - top },
+                bounds: { left: x, top, right: x + width, bottom },
+                opacity: part.views?.includes("exploded") ? 1 : 0.66,
+                blendMode: "multiply" as const,
+            };
+        });
+    }
     const photoBody = ELEGANT_PHOTO_BODIES[assembly.plateKey];
     const bodyPart = photoBody && parts.find((part) => part.slot === "body");
     if (bodyPart && photoBody) {
@@ -240,6 +268,20 @@ export function kitFromRegister(
             right: round(x + photoBody.bounds.right * scale), bottom: round(y + photoBody.bounds.bottom * scale),
         };
         bodyPart.image = { ...bodyPart.image, url: photoBody.url, width: photoBody.width, height: photoBody.height };
+        // This opaque photographic plate otherwise hides the original glass
+        // pipette completely. Composite it over the plate at the same anchors.
+        if (assembly.plateKey === "elegant-60ml-18-415|Clear") {
+            parts = parts.map((part) => {
+                if (part.slot !== "pipette") return part;
+                const collar = parts.find(candidate => candidate.slot === "fitment" && candidate.componentId === part.componentId);
+                // Bridge only the upper gap, retaining the original tip position.
+                // The small overlap hides the source layer's transparent top edge.
+                const collarBottom = collar ? collar.box.y + collar.box.height : part.box.y;
+                const top = Math.min(part.box.y, collarBottom - part.box.height * 0.02);
+                const box = { ...part.box, y: round(top), height: round(part.box.y + part.box.height - top) };
+                return { ...part, box, bounds: { ...part.bounds, top: box.y }, zOrder: bodyPart.zOrder + 0.5, opacity: 0.55, blendMode: "multiply" as const };
+            });
+        }
         // The register's broad "diptube" crops still contain fragments of the
         // unfinished glass wall. Keep only the narrow, physical tube layers.
         const glassWidth = bodyPart.bounds.right - bodyPart.bounds.left;
@@ -272,7 +314,8 @@ export function kitFromRegister(
         const explodeIndex = holder.length ? Math.min(...holder.map((part) => part.explodeIndex)) : 0;
         const tubePart = (layer: HeroTubeLayer, views?: StageViewName[]): RegisterKitPart => ({
             slot: "diptube", variantKey: null, zOrder: 0, explodeIndex,
-            bounds: { left: layer.box.x, top: layer.box.y, right: round(layer.box.x + layer.box.width), bottom: round(layer.box.y + layer.box.height) },
+            bounds: layer.bounds ?? { left: layer.box.x, top: layer.box.y, right: round(layer.box.x + layer.box.width), bottom: round(layer.box.y + layer.box.height) },
+            ...(layer.opacity !== undefined ? { opacity: layer.opacity } : {}),
             assembled: { x: 0, y: 0 }, exploded: { dx: 0, dy: 0 },
             image: { url: layer.url, key: "", sha256: "", bytes: 0, width: layer.width, height: layer.height },
             image2x: null, mask: null, derivation: "psd-layer", box: layer.box, componentId: tube.componentId,
@@ -284,17 +327,42 @@ export function kitFromRegister(
         ordered.splice(ordered.findIndex((part) => part.slot === "body") + 1, 0, ...tubes);
         parts = ordered.map((part, zOrder) => ({ ...part, zOrder }));
     }
+    // These mist tube crops contain glass-wide artifacts: a frost cloud or a
+    // second swirl pattern. Keep one body plate and the same mechanism's narrow
+    // tube. Frosting attenuates it; swirl print occludes it. Exploded stays unchanged.
+    const cylinder9GhostTube = ({
+        Frosted: "05437fcf0138676421a222e5d97c49f23c4b55a33cdc6c54ffc91dc5880aca73",
+        Swirl: "19765d409e1df03e6d1714a56a8502cdc425a991663ce7a361b3282fe569bf68",
+    } as Record<string, string>)[plate.glass];
+    if (assembly.bodyId === "cylinder-9ml-17-415" && cylinder9GhostTube) {
+        parts = parts.map(part => {
+            if (part.slot !== "diptube" || !part.image.url.includes(cylinder9GhostTube)) return part;
+            const narrow = parts.find(p => p.slot === "diptube" && p.componentId === part.componentId
+                && p.views?.includes("exploded") && p.box.width < part.box.width / 2);
+            return narrow ? { ...narrow, zOrder: plate.glass === "Swirl" ? (parts.find(p => p.slot === "body")?.zOrder ?? 0) - 0.5 : part.zOrder, explodeIndex: part.explodeIndex,
+                exploded: part.exploded, views: part.views, opacity: plate.glass === "Frosted" ? 0.3 : undefined } : part;
+        });
+    }
     // A clear overcap parked or lifted off the bottle is drawn as the empty cover, not the capped photograph's cover over its pump.
     parts = parts.map((part) => {
         const detached = detachedOvercap(part);
+        if (detached?.image.url === CYLINDER9_OVERCAP_MASTER) {
+            // True interior alpha lets the actual selected actuator show through
+            // when seated. The same empty shell also works off the bottle.
+            return { ...part, image: { ...part.image, ...detached.image },
+                box: detached.box, bounds: detached.bounds, detached };
+        }
         return detached ? { ...part, detached } : part;
     });
+    parts = withCylinder25LotionTube(parts, assembly.bodyId, datum.axisX, frame.pxPerMm);
+    parts = withCylinder25CopperOvercap(parts, assembly.bodyId);
     // EXPLODED offsets are computed over the parts of each view separately, so a seated insert and its full plug never stack against each other.
     const lifts = stackedExplodeOffsets(parts.filter((part) => !part.views || part.views.includes("exploded")));
     const explodable = parts.filter((part) => !part.views || part.views.includes("exploded"));
     lifts.forEach((offset, index) => { explodable[index].exploded = offset; });
 
     const componentIds = [...new Set(assembly.parts.map((part) => part.componentId))];
+    const glassSizing = registeredGlassSizing(assembly.bodyId, plate, parts.find(part => part.slot === "body"));
     return {
         sku: assembly.websiteSku ?? graceSku,
         familyId: `register:${assembly.plateKey}`,
@@ -302,6 +370,7 @@ export function kitFromRegister(
         canvas: { width: canvas.width, height: canvas.height },
         anchors: { axisX: datum.axisX, neckAxisX: datum.axisX, seatY: datum.seatY, baselineY: datum.baselineY, pxPerMm: round(frame.pxPerMm) },
         completeness: "full",
+        ...(glassSizing ? { glassSizing } : {}),
         parts,
         three: null,
         conflicts: [],
@@ -376,5 +445,10 @@ export function assembledKit<T extends { parts: Array<{ slot: KitSlot; component
 export function partBoxTransform(part: { box?: PartBox | null; image: { width: number; height: number } }): string | null {
     if (!part.box) return null;
     const scale = part.image.width > 0 ? part.box.width / part.image.width : 1;
+    // The product page draws every boxed part into its box. A box with other proportions than its image
+    // (a tube stretched to its glass) must stretch here too, or it runs past its box: the Sleek 50 ml tube
+    // drew through the foot of the bottle in Build Your Bottle (24 Nov 2026 parts audit).
+    const scaleY = part.image.height > 0 ? part.box.height / part.image.height : scale;
+    if (Math.abs(scaleY - scale) > scale * 0.005) return `translate(${part.box.x} ${part.box.y}) scale(${scale} ${scaleY})`;
     return `translate(${part.box.x} ${part.box.y}) scale(${scale})`;
 }

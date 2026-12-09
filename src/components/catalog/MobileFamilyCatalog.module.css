@@ -210,8 +210,9 @@
     background: #242424;
     border-radius: 4px;
   }
+  /* In the page flow (no top padding needed) but pinned while scrolling, so search and the cart stay in view. */
   .mobileHeader {
-    position: relative;
+    position: sticky;
   }
   .mobileHeader [data-mobile-search] {
     padding-top: 4px;

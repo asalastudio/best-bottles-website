@@ -7,6 +7,7 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const projectRoot = process.cwd();
+const browserSourceMapsForAnalysis = process.env.BB_BROWSER_SOURCE_MAPS === "1";
 
 // ── Validate required environment variables at build time ────────────────
 const requiredEnvVars = [
@@ -46,6 +47,9 @@ const nextConfig: NextConfig = {
                 ? "cylinder-2026-09-22" : ""),
     },
     reactStrictMode: false,
+    // Browser source maps for local bundle attribution only (BB_BROWSER_SOURCE_MAPS=1 npm run build):
+    // the audit scripts read them to attribute first-load JavaScript to modules. Never set on Vercel.
+    productionBrowserSourceMaps: browserSourceMapsForAnalysis,
     // Required by the /ingest PostHog proxy below — without it Next 308s
     // PostHog's trailing-slash paths and the requests fail.
     skipTrailingSlashRedirect: true,
@@ -74,6 +78,19 @@ const nextConfig: NextConfig = {
         return config;
     },
     images: {
+        // Reviewed raster masters retain a high-quality display derivative; source files stay immutable.
+        qualities: [75, 90],
+        // AVIF first (typically 20-30% smaller than WebP for these photos), WebP for browsers without it.
+        formats: ["image/avif", "image/webp"],
+        // Every catalog source is content-hashed or otherwise immutable, so an
+        // optimized copy can be kept for 31 days instead of re-validated.
+        minimumCacheTTL: 2678400,
+        // Local development only. Some networks (IPv6-only Wi-Fi and hotspots using NAT64) resolve
+        // public hosts such as the Blob store to 64:ff9b::/96, which Next 16 counts as a private
+        // address and refuses to fetch: every remote image then fails on localhost with
+        // 400 "url" parameter is not allowed. The hosts are still limited to remotePatterns below,
+        // and production and preview builds keep the check.
+        dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
         remotePatterns: [
             {
                 protocol: "https",
@@ -198,6 +215,10 @@ const nextConfig: NextConfig = {
                 destination: "https://us-assets.i.posthog.com/static/:path*",
             },
             {
+                source: "/ingest/array/:path*",
+                destination: "https://us-assets.i.posthog.com/array/:path*",
+            },
+            {
                 source: "/ingest/:path*",
                 destination: "https://us.i.posthog.com/:path*",
             },
@@ -237,7 +258,9 @@ export default withSentryConfig(withNextIntl(nextConfig), {
     widenClientFileUpload: sentrySourceMapsEnabled,
     sourcemaps: {
         disable: !sentrySourceMapsEnabled,
-        deleteSourcemapsAfterUpload: true,
+        // An analysis build keeps its maps on disk; the Sentry wrapper otherwise deletes them
+        // even when no upload runs.
+        deleteSourcemapsAfterUpload: !browserSourceMapsForAnalysis,
     },
     // Route browser events through our own origin so ad blockers cannot hide
     // storefront errors from us. Excluded from the Clerk proxy in src/proxy.ts.

@@ -1,5 +1,9 @@
 "use client";
 
+import { bostonDropperCutout } from "@/lib/products/boston-dropper-cutout";
+
+import { plugMaskStyle } from "@/lib/products/sprayer-glass-transmission";
+
 /**
  * The canvas: pick line and view switch, the cap rail, the stage with its
  * three views, and the glass lineup. One DOM for desktop and mobile; the
@@ -13,12 +17,15 @@
  * 2.5x; the point under the pointer stays put, so moving it (or dragging a
  * finger) pans. Click again, press Escape or the button to zoom out.
  */
+import { isTolaApplicator } from "@/lib/products/tola-applicator";
+import { requiresAssembledClosure } from "@/lib/products/closure-presentation";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import styles from "./pdp.module.css";
 import PdpKitPartImage from "./PdpKitPartImage";
 import PdpKitStackImage from "./PdpKitStackImage";
 import { displayImageUrl } from "@/lib/products/optimizable-image";
-import { markRegisterOptimizerUnavailable, registerImageSrc } from "@/lib/products/register-image";
+import { registeredImageSizes } from "@/lib/products/display-derivative";
+import { markRegisterOptimizerUnavailable, registerImageSrc, registerImageSrcSet } from "@/lib/products/register-image";
 import { getMaterialSwatchStyle } from "@/lib/products/material-swatches";
 import { glassSwatchImage } from "@/lib/products/glass-swatches";
 import type { Callout } from "@/lib/products/pdp-redesign/model";
@@ -39,6 +46,7 @@ export type CapRailItem = {
     name: string;
     swatchName: string;
     kit: KitLike | null;
+    imageUrl?: string;
     unavailable: boolean;
 };
 
@@ -47,12 +55,14 @@ export type GlassLineupItem = {
     label: string;
     active: boolean;
     kit: KitLike | null;
+    imageUrl?: string;
     /** Nothing of this glass is in stock or sellable online. */
     unavailable?: boolean;
 };
 
 export type PdpStageProps = {
     pickLine: string;
+    finishKind?: "cap" | "glass";
     view: StageView;
     availableViews: StageView[];
     onViewChange: (view: StageView) => void;
@@ -98,9 +108,12 @@ export function useIsPdpMobile(): boolean {
 }
 
 export default function PdpStage({
-    pickLine, view, availableViews, onViewChange, kit, context, glassFrame = null, fallbackImageUrls, fallbackBodyImageUrl, fallbackAlt, callouts,
+    pickLine, finishKind = "cap", view, availableViews, onViewChange, kit, context, glassFrame = null, fallbackImageUrls, fallbackBodyImageUrl, fallbackAlt, callouts,
     caps, activeCapId, onCapPick, glasses, onGlassPick, activeCapName, activeGlassLabel,
 }: PdpStageProps) {
+    const singleTola = isTolaApplicator(context.websiteSku);
+    const swatchesOnly = requiresAssembledClosure(context.applicator, context.websiteSku)
+        && availableViews.length === 1 && !singleTola && finishKind !== "glass";
     const layout = useMemo(() => stageLayout(kit, view, context, glassFrame ?? {}), [kit, view, context, glassFrame]);
     const railRef = useRef<HTMLDivElement>(null);
     // Register masters are served display-sized through the optimizer; when that
@@ -162,7 +175,15 @@ export default function PdpStage({
     const showCallouts = Boolean(layout?.grid) && callouts.length > 0 && !zoom;
     const calloutRows = useMemo(() => {
         if (!layout) return [];
-        const rows = callouts.map((callout) => ({ callout, anchor: layout.anchors[callout.key] ?? null, shiftPct: 0 }));
+        const smallSprayer = ["GBSpry3mlClBlk", "GBSpry3mlClWht", "GBSpry4mlClBlk", "GBSpry4mlClWh"].includes(context.websiteSku ?? "");
+        const clearOvercap = smallSprayer || layout.parts.some(part => part.slot === "overcap" && (part.url.includes("cylinder-9ml-clear-overcap-") || part.url.includes("small-sprayers-2026-10-31/overcap-12mm.png")));
+        const rows = callouts.map((callout) => ({
+            callout: clearOvercap && callout.key === "cap"
+                ? { ...callout, title: "OVERCAP", line1: "Clear", line2: "Included protective cover" }
+                : callout.key === "neck" && smallSprayer
+                    ? { ...callout, title: "NECK FINISH" } : callout,
+            anchor: layout.anchors[callout.key] ?? null, shiftPct: 0,
+        }));
         // Labels read top to bottom. When two anchors sit closer than a label is
         // tall (the roller insert seats right at the neck), the lower label steps
         // down and its leader jogs; the dot stays on the part.
@@ -170,17 +191,18 @@ export default function PdpStage({
         for (const row of rows.filter((entry) => entry.anchor).sort((a, b) => a.anchor!.yPct - b.anchor!.yPct)) {
             const y = Math.max(row.anchor!.yPct, floor);
             row.shiftPct = y - row.anchor!.yPct;
-            floor = y + CALLOUT_MIN_GAP_PCT;
+            floor = y + (mobile && context.applicator === "Reducer" ? 18 : CALLOUT_MIN_GAP_PCT);
         }
         return rows;
-    }, [callouts, layout]);
+    }, [callouts, layout, mobile, context.applicator, context.websiteSku]);
 
     return (
-        <section className={styles.canvas} aria-label="Product canvas" data-testid="pdp-canvas">
+        <section id="product-canvas" className={styles.canvas} aria-label="Product canvas" data-testid="pdp-canvas"
+            style={singleTola ? { width: "100%", minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)", gridTemplateAreas: '"head" "stage" "lineup"' } : finishKind === "glass" ? { width: "100%", minWidth: 0 } : undefined}>
             <div className={styles.canvasHead}>
                 <span className={styles.pickLine} data-testid="pdp-pick-line">{pickLine}</span>
-                <div className={styles.viewSwitch} role="group" aria-label="View">
-                    {STAGE_VIEWS.map((option) => {
+                {!swatchesOnly && <div className={styles.viewSwitch} role="group" aria-label="View">
+                    {STAGE_VIEWS.filter(option => (!singleTola && finishKind !== "glass") || availableViews.includes(option.id)).map((option) => {
                         const enabled = availableViews.includes(option.id);
                         return (
                             <button
@@ -193,59 +215,69 @@ export default function PdpStage({
                                 onClick={() => onViewChange(option.id)}
                                 data-testid={`pdp-view-${option.id}`}
                             >
-                                {option.label}
+                                {singleTola ? "ASSEMBLED" : finishKind === "glass" ? "STOPPER ON" : option.id === "sidecar" && context.applicator === "Reducer" ? "CAP OFF" : option.label}
                             </button>
                         );
                     })}
-                </div>
+                </div>}
             </div>
 
-            <div className={styles.rail} role="group" aria-label="Caps" data-testid="pdp-cap-rail">
+            {!singleTola && <div className={styles.rail} role="group" aria-label={finishKind === "glass" ? "Glass colors" : "Caps"} data-testid="pdp-cap-rail">
                 <span className={styles.railLabel}>
-                    <span className={styles.railLabelDesktop}>CAPS {caps.length}</span>
-                    {activeCapName ? <span className={styles.railLabelMobile}>CAP · {activeCapName}</span> : null}
+                    <span className={styles.railLabelDesktop}>{finishKind === "glass" ? "GLASS" : "CAPS"} {caps.length}</span>
+                    {activeCapName ? <span className={styles.railLabelMobile}>{finishKind === "glass" ? "GLASS" : "CAP"} · {activeCapName}</span> : null}
                 </span>
                 <div className={styles.railTrack} ref={railRef}>
                 {caps.map((cap) => {
-                    const parts = closureParts(cap.kit);
+                    const body = finishKind === "glass" ? bodyPart(cap.kit) : null;
+                    const parts = body ? [body] : closureParts(cap.kit);
                     return (
                         <button
                             key={cap.id}
                             type="button"
                             className={styles.railButton}
                             aria-pressed={cap.id === activeCapId}
-                            aria-label={`${cap.name} cap`}
+                            aria-label={cap.name + (finishKind === "glass" ? " glass" : " cap")}
                             title={cap.name}
                             data-cap-id={cap.id}
                             data-unavailable={cap.unavailable ? "true" : undefined}
                             onClick={() => onCapPick(cap.id)}
                         >
-                            {parts.length && cap.kit
+                            {cap.imageUrl
+                                // eslint-disable-next-line @next/next/no-img-element
+                                ? <img src={registerImageSrc(cap.imageUrl, 128)} alt="" width={capThumbWidth} height={capThumbHeight}
+                                    style={{ objectFit: "contain", width: capThumbWidth, height: capThumbHeight }} draggable={false} />
+                                : finishKind !== "glass" && cap.kit?.capCloseUp
+                                // eslint-disable-next-line @next/next/no-img-element
+                                ? <img src={registerImageSrc(cap.kit.capCloseUp.url, 128)} alt="" width={capThumbWidth} height={capThumbHeight}
+                                    style={{ objectFit: "contain", width: capThumbWidth, height: capThumbHeight }} draggable={false} />
+                                : parts.length && cap.kit
                                 ? <PdpKitStackImage parts={parts} canvas={cap.kit.canvas} height={capThumbHeight} fit={{ width: capThumbWidth }} />
                                 : <span className={styles.railSwatch} style={getMaterialSwatchStyle(cap.swatchName, {})} aria-hidden />}
                         </button>
                     );
                 })}
                 </div>
-            </div>
+            </div>}
 
             <div
                 className={styles.stage}
                 data-testid="pdp-stage"
                 data-view={view}
-                data-layered={layout ? "true" : "false"}
-                data-source={layout ? (kit?.register ? "register" : "kit") : fallbackImageUrl ? (showingBareBody ? "body" : "photo") : "none"}
+                data-layered={layout && !singleTola ? "true" : "false"}
+                data-source={layout ? (singleTola ? "photo" : kit?.register ? "register" : "kit") : fallbackImageUrl ? (showingBareBody ? "body" : "photo") : "none"}
                 data-studio={layout?.backdrop ? "true" : undefined}
+                data-family={kit?.familyId}
                 data-zoomable={zoomable ? "true" : undefined}
                 data-zoomed={zoom ? "true" : undefined}
-                style={{ ...(layout?.backdrop ? { backgroundColor: layout.backdrop.wall } : {}), touchAction: zoom ? "none" : undefined }}
+                style={{ ...(layout?.backdrop ? { backgroundColor: layout.backdrop.wall } : {}), mixBlendMode: singleTola ? "multiply" : undefined, touchAction: zoom ? "none" : undefined }}
                 onPointerDown={onStagePointerDown}
                 onPointerMove={onStagePointerMove}
                 onPointerUp={onStagePointerUp}
                 onPointerCancel={() => { pressRef.current = null; }}
             >
                 <div className={styles.stageGrid} data-on={layout?.grid ? "true" : "false"} aria-hidden />
-                <div className={styles.stageBaseline} data-on={layout ? (layout.baseline ? "true" : "false") : "true"} aria-hidden />
+                <div className={styles.stageBaseline} data-on={layout ? (layout.baseline && layout.baselinePct === undefined ? "true" : "false") : "true"} aria-hidden />
                 <div
                     className={styles.stageZoom}
                     data-testid="pdp-stage-zoom"
@@ -254,6 +286,11 @@ export default function PdpStage({
                 {layout ? (
                     <div className={styles.stageCanvasHost} role="img" aria-label={fallbackAlt}>
                         <div className={styles.stageCanvas}>
+                            {layout.baselinePct !== undefined ? (
+                                <div className={styles.stageBaseline} data-testid="pdp-glass-baseline"
+                                    data-on={layout.baseline ? "true" : "false"}
+                                    style={{ top: `${layout.baselinePct}%`, bottom: "auto" }} aria-hidden />
+                            ) : null}
                             <div className={styles.stageFrame} style={{ transform: layout.frameCss }}>
                                 {layout.backdrop ? (
                                     // The body's studio: wall, floor and contact shadow, pinned to the kit's baseline.
@@ -263,6 +300,7 @@ export default function PdpStage({
                                         alt=""
                                         draggable={false}
                                         decoding="async"
+                                        loading="eager"
                                         className={styles.stageBackdrop}
                                         style={{
                                             left: `${layout.backdrop.box.leftPct}%`, top: `${layout.backdrop.box.topPct}%`,
@@ -285,17 +323,23 @@ export default function PdpStage({
                                         key={part.key}
                                         className={styles.stagePart}
                                         data-slot={part.slot}
-                                        style={{ transform: `translate(${part.dxPct}%, ${part.dyPct}%)`, zIndex: part.zIndex }}
+                                        style={{ transform: `translate(${part.dxPct}%, ${part.dyPct}%)`, zIndex: part.zIndex, mixBlendMode: part.blendMode }}
                                     >
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img
                                             src={rawUrls.has(part.url) ? part.url : registerImageSrc(part.url, 640)}
+                                            srcSet={rawUrls.has(part.url) ? undefined : registerImageSrcSet(part.url)}
+                                            sizes={registeredImageSizes(part.box.widthPct, layout.frame.scale, zoom ? STAGE_ZOOM : 1)}
                                             alt=""
                                             draggable={false}
                                             decoding="async"
+                                            loading="eager"
+                                            // Only the body is the LCP candidate; closures at high priority would compete with it.
+                                            fetchPriority={part.slot === "body" ? "high" : "auto"}
                                             onError={() => { if (markRegisterOptimizerUnavailable(part.url)) showRaw(part.url); }}
                                             style={{
-                                                position: "absolute", display: "block", maxWidth: "none",
+                                                position: "absolute", display: "block", maxWidth: "none", opacity: part.opacity,
+                                                ...plugMaskStyle(part.maskImage),
                                                 left: `${part.box.leftPct}%`, top: `${part.box.topPct}%`,
                                                 width: `${part.box.widthPct}%`, height: `${part.box.heightPct}%`,
                                                 ...(part.clipBottomPct ? { clipPath: `inset(0 0 ${part.clipBottomPct}% 0)` } : {}),
@@ -308,12 +352,17 @@ export default function PdpStage({
                                     <img
                                         key={part.key}
                                         src={displayImageUrl(part.url)}
+                                        // Canvas-sized layer: same derivative set as the register parts, sized to the full canvas.
+                                        srcSet={registerImageSrcSet(part.url)}
+                                        sizes={registeredImageSizes(100, layout.frame.scale, zoom ? STAGE_ZOOM : 1)}
                                         alt=""
                                         draggable={false}
                                         decoding="async"
+                                        loading="eager"
+                                        fetchPriority={part.slot === "body" ? "high" : "auto"}
                                         className={styles.stagePart}
                                         data-slot={part.slot}
-                                        style={{ transform: `translate(${part.dxPct}%, ${part.dyPct}%)`, zIndex: part.zIndex }}
+                                        style={{ transform: `translate(${part.dxPct}%, ${part.dyPct}%)`, zIndex: part.zIndex, mixBlendMode: part.blendMode, clipPath: bostonDropperCutout(part.url) }}
                                     />
                                 ))}
                             </div>
@@ -327,6 +376,8 @@ export default function PdpStage({
                             src={rawUrls.has(fallbackImageUrl) ? fallbackImageUrl : displayImageUrl(fallbackImageUrl)}
                             alt={showingBareBody ? `${fallbackAlt}, uncapped bottle` : fallbackAlt}
                             decoding="async"
+                            loading="eager"
+                            fetchPriority="high"
                             onError={() => {
                                 if (!rawUrls.has(fallbackImageUrl) && markRegisterOptimizerUnavailable(fallbackImageUrl)) showRaw(fallbackImageUrl);
                                 else setFailedFallbackUrls((current) => new Set(current).add(fallbackImageUrl));
@@ -358,7 +409,7 @@ export default function PdpStage({
                     </button>
                 ) : null}
 
-                <div className={styles.callouts} data-on={showCallouts ? "true" : "false"} aria-hidden={!showCallouts} data-testid="pdp-callouts">
+                <div className={styles.callouts} data-on={showCallouts ? "true" : "false"} aria-hidden={!showCallouts || mobile} data-testid="pdp-callouts">
                     {calloutRows.map(({ callout, anchor, shiftPct }) => {
                         if (!anchor) return null;
                         const rowStyle: CSSProperties = {
@@ -371,7 +422,7 @@ export default function PdpStage({
                                 {shiftPct > 0 ? <span className={styles.calloutJog} style={{ left: canvasX(anchor.xPct), top: canvasY(anchor.yPct), height: `calc(var(--pdp-canvas-h) * ${shiftPct / 100})` }} /> : null}
                                 <div className={styles.callout} style={rowStyle}>
                                     <span className={styles.calloutLeader} />
-                                    <span className={styles.calloutLabel}>
+                                    <span className={styles.calloutLabel} style={mobile && context.applicator === "Reducer" ? { flexShrink: 1, minWidth: 0, overflowWrap: "anywhere" } : undefined}>
                                         <b>{callout.title}</b>
                                         {callout.line1}
                                         {callout.line2 ? <><br />{callout.line2}</> : null}
@@ -383,7 +434,18 @@ export default function PdpStage({
                 </div>
             </div>
 
-            <div className={styles.lineup} data-testid="pdp-glass-lineup">
+            {layout?.grid && calloutRows.some(row => row.anchor) ? (
+                <dl className={styles.mobileCallouts} data-testid="pdp-component-details">
+                    {calloutRows.filter(row => row.anchor).map(({ callout }) => (
+                        <div key={callout.key}>
+                            <dt>{callout.title}</dt>
+                            <dd>{callout.line1}{callout.line2 ? <><br />{callout.line2}</> : null}</dd>
+                        </div>
+                    ))}
+                </dl>
+            ) : null}
+
+            {glasses.length > 0 && <div className={styles.lineup} data-testid="pdp-glass-lineup">
                 <span className={styles.lineupLabel}>
                     <span className={styles.railLabelDesktop}>GLASS · {glasses.length}</span>
                     <span className={styles.railLabelMobile}>GLASS · {activeGlassLabel}</span>
@@ -403,15 +465,24 @@ export default function PdpStage({
                                 data-unavailable={glass.unavailable ? "true" : undefined}
                                 title={glass.unavailable ? `${glass.label}: out of stock` : undefined}
                             >
-                                {body && glass.kit
+                                {glass.imageUrl
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    ? <img src={registerImageSrc(glass.imageUrl, 128)} alt="" height={glassThumbHeight}
+                                        style={{ objectFit: "contain", height: glassThumbHeight }} draggable={false} />
+                                    : body && glass.kit
                                     ? <PdpKitPartImage part={body} canvas={glass.kit.canvas} height={glassThumbHeight} />
-                                    : <span className={styles.glassTile} style={swatch ? { backgroundImage: `url(${swatch})`, backgroundSize: "cover" } : getMaterialSwatchStyle(glass.label, {})} aria-hidden />}
+                                    // No photograph and no kit (a glass whose bottle is not shot yet, e.g. Frosted 28 ml on
+                                    // 7 Nov 2026): a round material dot in a thumbnail-high slot. The bottle-shaped tile
+                                    // filled with the frosted texture read as a metal part, not as glass.
+                                    : <span className={styles.glassSwatchSlot} style={{ height: glassThumbHeight }} data-glass-fallback="swatch" aria-hidden>
+                                        <span className={styles.glassTile} style={swatch ? { backgroundImage: `url(${swatch})`, backgroundSize: "cover" } : getMaterialSwatchStyle(glass.label, {})} />
+                                    </span>}
                                 <span className={styles.glassName}>{glass.label}</span>
                             </button>
                         );
                     })}
                 </div>
-            </div>
+            </div>}
         </section>
     );
 }

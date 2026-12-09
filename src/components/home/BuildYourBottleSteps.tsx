@@ -1,5 +1,6 @@
 "use client";
-/* Step tiles are composited from real PSD-layer kit parts by scripts/homepage/build-your-bottle-steps.mjs. */
+/* The five tiles follow the builder's five choices (shape, size, glass, top, cap color).
+   Step tiles are composited from real PSD-layer kit parts by scripts/homepage/build-your-bottle-steps.mjs. */
 /* eslint-disable @next/next/no-img-element */
 import type { HomepageData } from "@/sanity/lib/queries";
 import LocaleLink from "@/components/LocaleLink";
@@ -7,10 +8,11 @@ import { useCopy } from "@/i18n/useCopy";
 import styles from "./BuildYourBottleSteps.module.css";
 
 const STEPS = [
-    { image: "step-1", label: "buildStepBottle", alt: "buildStepBottleAlt" },
-    { image: "step-2", label: "buildStepApplicator", alt: "buildStepApplicatorAlt" },
-    { image: "step-3", label: "buildStepClosure", alt: "buildStepClosureAlt" },
-    { image: "step-4", label: "buildStepComplete", alt: "buildStepCompleteAlt" },
+    { image: "choice-shape", label: "buildStepShape", alt: "buildStepShapeAlt" },
+    { image: "choice-size", label: "buildStepSize", alt: "buildStepSizeAlt" },
+    { image: "choice-glass", label: "buildStepGlass", alt: "buildStepGlassAlt" },
+    { image: "choice-top", label: "buildStepTop", alt: "buildStepTopAlt" },
+    { image: "choice-cap", label: "buildStepCap", alt: "buildStepCapAlt" },
 ] as const;
 
 export default function BuildYourBottleSteps({ build }: { build?: HomepageData["buildYourBottle"] }) {

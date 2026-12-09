@@ -6,6 +6,10 @@ import rows from '../src/lib/products/catalog-hero-vials-release.json';
 import batch3 from '../src/lib/products/catalog-hero-batch3-release.json';
 import approval from '../docs/hero-families/vials-2026-09-25/approval.json';
 import { getCatalogHero, getProductHero } from '../src/lib/products/catalog-heroes';
+import smallGlass from '../src/lib/paper-doll/small-glass-bodies.generated.json';
+
+// 24 Nov 2026: heroes whose glass was re-shot keep their approved photo as `from` (scripts/diva-vial/small-glass-bodies.py).
+const swaps = smallGlass.heroes as Record<string, { from: string; url: string; sha256: string }>;
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -19,20 +23,25 @@ const GLASS_MM: Record<string, number> = {
 const LEGACY_PHOTO = ['GBVBlu1o9BlackCapSht', 'GBVGreen2o4BlackCapSht', 'LB3mlClear'];
 
 describe('Vial family catalog hero release', () => {
-  it('ships the 16 approved heroes with intact image files and replaces the batch-3 vials', async () => {
-    expect(rows).toHaveLength(16);
-    expect(new Set(rows.map(row => row.websiteSku)).size).toBe(16);
+  // LB3mlClear's hero moved to the 2026-11-03 reshoot release (catalog-hero-reshoot-2026-11-03.json); its approval row stays.
+  it('ships the 15 approved heroes with intact image files and replaces the batch-3 vials', async () => {
+    expect(rows).toHaveLength(15);
+    expect(new Set(rows.map(row => row.websiteSku)).size).toBe(15);
     expect(rows.filter(row => row.family === 'Vial')).toHaveLength(15);
-    expect(rows.filter(row => row.family === 'Lotion Bottle')).toHaveLength(1);
+    expect(rows.filter(row => row.family === 'Lotion Bottle')).toHaveLength(0);
     expect(batch3.some(row => row.family === 'Vial')).toBe(false);
     expect(approval.rows).toHaveLength(16);
     for (const hero of rows) {
       const evidence = approval.rows.find(row => row.sku === hero.websiteSku)!;
       expect(evidence.status).toBe('approved');
       expect(evidence.production.slug).toBe(hero.groupSlug);
-      expect(hero.url).toBe(`/images/catalog/vials-approved-2026-09-25/${hero.websiteSku}.${evidence.sha256.slice(0, 12)}.webp`);
+      const approved = `/images/catalog/vials-approved-2026-09-25/${hero.websiteSku}.${evidence.sha256.slice(0, 12)}.webp`;
+      const swap = swaps[hero.websiteSku];
+      expect(createHash('sha256').update(readFileSync(`public${approved}`)).digest('hex')).toBe(evidence.sha256);
+      if (swap) expect(swap.from).toBe(approved);
+      expect(hero.url).toBe(swap ? swap.url : approved);
       const bytes = readFileSync(`public${hero.url}`);
-      expect(createHash('sha256').update(bytes).digest('hex')).toBe(evidence.sha256);
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(swap ? swap.sha256 : evidence.sha256);
       const meta = await sharp(bytes).metadata();
       expect([meta.format, meta.width, meta.height]).toEqual(['webp', 1560, 1716]);
       expect([hero.width, hero.height]).toEqual([1560, 1716]);

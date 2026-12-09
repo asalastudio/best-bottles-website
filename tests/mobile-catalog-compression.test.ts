@@ -58,10 +58,10 @@ describe("mobile catalog compression", () => {
         expect(catalog).toContain("onClick={handleClearAll}");
     });
 
-    it("shows the existing cart control on the catalog mobile header", () => {
+    it("shows the cart control on every mobile header (catalog and PDP)", () => {
         const navbar = read("src/components/Navbar.tsx");
-        expect(navbar).toContain('variant === "catalog" ? "flex" : "hidden xl:flex"');
         expect(navbar).toContain('aria-label="Cart"');
+        expect(navbar).not.toContain('hidden xl:flex"');
     });
 
     it("keeps mobile list view as a richer single-column card", () => {

@@ -11,12 +11,14 @@ import { client, isSanityConfigured } from "@/sanity/lib/client";
 import { sanityFetch } from "@/sanity/lib/live";
 import { urlFor } from "@/sanity/lib/image";
 import { JOURNAL_POST_QUERY, JOURNAL_SLUGS_QUERY } from "@/sanity/lib/queries";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL, buildBlogPostingJsonLd } from "@/lib/seo";
+import { pageAlternates } from "@/i18n/metadata";
 
 type ArticleImage = { asset?: { _ref: string }; _type?: string } | null | undefined;
 
 type JournalPost = {
     _id: string;
+    _updatedAt?: string;
     title: string;
     slug: string;
     category?: string;
@@ -64,11 +66,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
     const { slug } = await params;
     const post = await getPost(slug);
-    if (!post) return { title: { absolute: "Article Not Found | Best Bottles Journal" } };
+    if (!post) return { title: { absolute: "Article Not Found | Best Bottles Packaging Insights" } };
     return {
-        title: { absolute: `${post.title} | Best Bottles Journal` },
-        description: post.excerpt ?? `Read ${post.title} on the Best Bottles Journal.`,
-        alternates: { canonical: `${SITE_URL}/blog/${slug}` },
+        title: { absolute: `${post.title} | Best Bottles Packaging Insights` },
+        description: post.excerpt ?? `Read ${post.title} in Best Bottles Packaging Insights.`,
+        alternates: pageAlternates(`/blog/${slug}`),
         openGraph: {
             title: post.title,
             description: post.excerpt ?? "",
@@ -183,9 +185,21 @@ export default async function BlogArticlePage({
 
     const imgSrc = post.image ? urlFor(post.image) : null;
     const categoryLabel = post.category ? (CATEGORY_LABELS[post.category] ?? post.category) : null;
+    const blogPostingJsonLd = buildBlogPostingJsonLd({
+        headline: post.title,
+        description: post.excerpt,
+        url: `${SITE_URL}/blog/${slug}`,
+        image: imgSrc || undefined,
+        datePublished: post.publishedAt,
+        dateModified: post._updatedAt,
+    });
 
     return (
         <div className="min-h-screen bg-bone">
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(blogPostingJsonLd) }}
+            />
             <Navbar />
 
             {/* Hero */}
@@ -213,7 +227,7 @@ export default async function BlogArticlePage({
                             href="/blog"
                             className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-bold text-slate hover:text-muted-gold transition-colors duration-200 mb-6"
                         >
-                            <ArrowLeft className="w-3 h-3" /> Journal
+                            <ArrowLeft className="w-3 h-3" /> Packaging Insights
                         </Link>
 
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4 sm:mb-5">

@@ -15,6 +15,11 @@ describe('homepage catalog navigation',()=>{
   const data=buildHomeBrowseData([group('Cylinder'),group('Cylinder','Component'),{...group('Cylinder'),_id:'c2',slug:'cylinder-5ml-clear-13-415'},group('Cylinder','Glass Bottle',0),{...group('Cylinder'),_id:'c3',slug:'cylinder-5.5ml-clear-13-415'},{...group('Cylinder'),_id:'c4',slug:'cylinder-9ml-17-415'},group('Round')],[]);
   expect(data.familyCounts).toEqual({Cylinder:2,Round:1});
  });
+ it('lists each family\'s sizes in ml, ascending and without repeats, from the same listed groups',()=>{
+  const sized=(family:string,capacityMl:number|null,extra:Partial<HomeBrowseGroup>={}):HomeBrowseGroup=>({...group(family),_id:`${family}-${capacityMl}-${extra.category??''}`,slug:`${family.toLowerCase()}-${capacityMl}`,capacityMl,...extra});
+  const data=buildHomeBrowseData([sized('Cylinder',100),sized('Cylinder',3.3),sized('Cylinder',9),sized('Cylinder',9),sized('Cylinder',null),sized('Cylinder',500,{category:'Component'}),sized('Cylinder',250,{variantCount:0}),sized('Grace',55)],[]);
+  expect(data.familySizes).toEqual({Cylinder:[3.3,9,100],Grace:[55]});
+ });
  it('includes non-glass bottle and jar lines without mixing component categories into families',()=>{
   const data=buildHomeBrowseData([group('Atomizer','Metal Atomizer'),group('Cream Jar','Glass Jar'),group('Plastic Bottle','Plastic Bottle'),group('Tool','Accessory')],[]);
   expect(data.families).toHaveLength(3);expect(data.glassFamilyCount).toBe(0);

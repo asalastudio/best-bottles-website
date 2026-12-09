@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { ClerkProvider } from "@clerk/nextjs";
 import ConvexClientProvider from "@/components/ConvexClientProvider";
 import { CartProvider } from "@/components/CartProvider";
@@ -9,15 +10,16 @@ import {
     SanityMegaMenuProvider,
     type MegaMenuPanelsData,
 } from "@/components/SanityMegaMenuProvider";
-import MobileTabBar from "@/components/mobile/MobileTabBar";
-import GraceProvider from "@/components/grace/GraceProvider";
-import GraceChatDrawer from "@/components/grace/GraceChatDrawer";
-import GraceLauncher from "@/components/grace/GraceLauncher";
+import GraceProvider from "@/components/grace/GraceProviderShell";
 import GraceLayoutShell from "@/components/grace/GraceLayoutShell";
 import { AnalyticsProvider } from "@/components/AnalyticsProvider";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { CLERK_ENABLED } from "@/lib/clerk";
 import { clerkAppearance } from "@/lib/clerkAppearance";
+
+// The Grace drawer is only shown when a visitor opens it; keeping it out of the
+// initial bundle reduces first-load JS and mobile TBT on every storefront page.
+const GraceChatDrawerHost = dynamic(() => import("@/components/grace/GraceChatDrawerHost"), { ssr: false });
 
 // megaMenuPanels is fetched in the Server Component root layout and passed
 // down as a prop, because this file is a Client Component boundary and cannot
@@ -54,11 +56,10 @@ function ProviderContent({
                         <GraceLayoutShell>
                             <SanityMegaMenuProvider initialData={megaMenuPanels}>
                                 {children}
-                                <MobileTabBar />
                             </SanityMegaMenuProvider>
                         </GraceLayoutShell>
-                        <GraceChatDrawer />
-                        <GraceLauncher />
+                        <GraceChatDrawerHost />
+                        {/* No floating Grace bubble (2026-11-04): Grace opens from the header, the phone menu and the product buy box. */}
                     </GraceProvider>
                 </Suspense>
                 <AnalyticsProvider withClerk={withClerk} />

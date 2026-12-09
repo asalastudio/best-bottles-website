@@ -1,4 +1,4 @@
-import { internalMutation, action } from "./_generated/server";
+import { internalMutation, internalAction } from "./_generated/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 
@@ -110,7 +110,7 @@ export const clearAll = internalMutation({
  * Usage:
  *   node scripts/seed.mjs
  */
-export const seedBatch = action({
+export const seedBatch = internalAction({
     args: {
         products: v.array(v.any()),
         batchIndex: v.number(),
@@ -159,7 +159,7 @@ export const clearFitments = internalMutation({
     },
 });
 
-export const seedFitmentBatch = action({
+export const seedFitmentBatch = internalAction({
     args: {
         fitments: v.array(v.any()),
         batchIndex: v.number(),

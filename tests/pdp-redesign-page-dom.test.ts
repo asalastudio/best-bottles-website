@@ -145,6 +145,20 @@ const click = async (selector: string) => {
 };
 
 describe("redesigned product page", () => {
+    it.each(["Vintage Bulb Sprayer", "Vintage Bulb Sprayer with Tassel"])("keeps %s assembled when swapping finish colors", async (applicator) => {
+        const { default: PdpRedesignPage } = await import("@/components/pdp/PdpRedesignPage");
+        const variants = VARIANTS.slice(0, 2).map(item => ({ ...item, applicator }));
+        root = createRoot(container);
+        await act(async () => { root.render(createElement(PdpRedesignPage, { ...payload, variants, siblings: [], group: { ...payload.group, primaryWebsiteSku: variants[0].websiteSku, primaryGraceSku: variants[0].graceSku, applicatorTypes: [applicator] } })); });
+        expect(container.querySelector('[aria-label="View"]')).toBeNull();
+        expect(container.querySelector('[data-testid="pdp-stage"]')?.getAttribute("data-view")).toBe("capon");
+        const finishes = container.querySelectorAll<HTMLButtonElement>('[data-testid="pdp-cap-rail"] button');
+        expect(finishes).toHaveLength(2);
+        await act(async () => { finishes[1].click(); });
+        expect(container.querySelector('[data-testid="pdp-stage"]')?.getAttribute("data-view")).toBe("capon");
+        expect(container.querySelector('[aria-label="View"]')).toBeNull();
+    });
+
     it("opens on the group's primary SKU with the canvas, buy box and curated description", async () => {
         await mount();
         expect(text('[data-testid="pdp-eyebrow"]')).toBe("CYLINDER · 9 ML · 17-415");
@@ -155,7 +169,10 @@ describe("redesigned product page", () => {
         expect(text('[data-testid="pdp-item-description"]')).toBe("Plastic roller copy.");
         expect(container.querySelector('[data-testid="pdp-item-bullets"]')).toBeNull();
         expect(container.querySelector('[data-testid="pdp-care-note"]')).toBeNull();
-        expect(text('[data-testid="pdp-status"]')).toContain("In stock · ships in 1–3 business days · 724 per case");
+        // An in-stock bottle shows no availability line, and the buy box no case count (Best Bottles, 2026-12-01).
+        expect(container.querySelector('[data-testid="pdp-status"]')).toBeNull();
+        expect(container.querySelector('[data-testid="pdp-add-case"]')).toBeNull();
+        expect(container.textContent).not.toMatch(/per case|Add a case|rate billed online/);
         expect(container.querySelectorAll('[data-testid="pdp-stage"] img[data-slot]').length).toBe(3);
         expect(container.querySelector('[data-testid="pdp-stage"]')?.getAttribute("data-view")).toBe("sidecar");
         expect(text('[data-testid="pdp-add"]')).toBe("Add to cart · $0.76");
@@ -190,6 +207,31 @@ describe("redesigned product page", () => {
         expect(text('[data-testid="pdp-item-name"]')).toBe("GBCylBlu9RollBlkDot");
     });
 
+    it("keeps the selected Tulip roller on the bottle in Sidecar when swapping materials", async () => {
+        const slug = "tulip-6ml-clear-13-415-rollon";
+        const variants = [VARIANTS[0], VARIANTS[2]].map((item, i) => ({
+            ...item, websiteSku: i === 0 ? "GBTulip6MtlRollBlkDot" : "GBTulip6RollBlkDot",
+        }));
+        const { default: PdpRedesignPage } = await import("@/components/pdp/PdpRedesignPage");
+        root = createRoot(container);
+        await act(async () => root.render(createElement(PdpRedesignPage, {
+            ...payload, slug, variants, siblings: [],
+            group: { ...payload.group, slug, primaryWebsiteSku: variants[0].websiteSku },
+            kitsBySku: Object.fromEntries(variants.map(({ websiteSku }) => [websiteSku, kit(websiteSku)])),
+        })));
+        const stage = '[data-testid="pdp-stage"]';
+        const verifyRoller = (sku: string) => {
+            expect(container.querySelector(stage)?.getAttribute("data-view")).toBe("sidecar");
+            expect(container.querySelector(`${stage} img[data-slot="roller"]`)?.getAttribute("src")).toContain(`${sku}.roller.webp`);
+            expect(container.querySelector(`${stage} img[data-slot="cap"]`)?.getAttribute("src")).toContain(`${sku}.cap.webp`);
+        };
+        verifyRoller("GBTulip6MtlRollBlkDot");
+        await click('[data-testid="pdp-roller-toggle"] [data-roller="plastic"]');
+        verifyRoller("GBTulip6RollBlkDot");
+        await click('[data-testid="pdp-roller-toggle"] [data-roller="metal"]');
+        verifyRoller("GBTulip6MtlRollBlkDot");
+    });
+
     it("appends cart lines that the In this order panel lists with the minimum meter", async () => {
         await mount();
         await click('[data-testid="pdp-add"]');
@@ -210,7 +252,13 @@ describe("redesigned product page", () => {
         expect(pushes).toEqual(["/products/cylinder-9ml-amber-17-415-rollon?roller=plastic&cap=black-with-dots"]);
         await click('[data-testid="pdp-ask-grace"]');
         expect(graceOpens).toEqual([{ source: "pdp" }]);
-        expect(container.querySelector('[data-testid="pdp-build-cta"]')?.getAttribute("href")).toBe("/matrix?family=Cylinder&shop=roll-on-bottles&from=pdp");
+        const builderParams = new URL(container.querySelector('[data-testid="pdp-build-cta"]')!.getAttribute("href")!, "http://localhost").searchParams;
+        expect(builderParams.get("family")).toBe("Cylinder");
+        // The page shows its collection, but the builder opens the whole family (2026-11-07):
+        // shop=roll-on-bottles hid every Cylinder without a roller, the 25/50/100 ml among them.
+        expect(builderParams.get("shop")).toBeNull();
+        expect(builderParams.get("from")).toBe("pdp");
+        expect(builderParams.get("sku")).toBeTruthy();
         expect(text('[data-testid="pdp-collection"] h2')).toBe("Roll-On Bottles");
     });
 });

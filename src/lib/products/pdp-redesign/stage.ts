@@ -20,18 +20,25 @@
  * one size in one place.
  */
 import { explodedKitFrame, offBottle, REMOVABLE_KIT_SLOTS, withDetachedCapOffsets, type DetachedLook } from "@/lib/products/kit-frame";
+import { fixedStageOffsets } from "@/lib/products/fixed-stage-placement";
 import { stackedExplodeOffsets } from "@/lib/products/exploded-stack";
 import {
     PDP_PLATE_CANVAS,
     mergeStageBounds,
     pdpStageBounds,
     pdpStageFrame,
+    pdpReviewedGlassFrame,
+    type PdpGlassSizing,
     pdpStageTransformCss,
     type PdpStageFrame,
     type StageBounds,
 } from "@/lib/products/pdp-stage-frame";
+import { isTolaApplicator, tolaAssemblyLayout } from "../tola-applicator";
+import { rectangleApplicatorGlass } from "../rectangle-applicator";
 import { allowsExplodedClosure, hangsBesideGlass, requiresAssembledClosure } from "@/lib/products/closure-presentation";
 import { placeStageBackdrop, stageBackdropFor, type StageBackdropPlacement } from "./stage-backdrops";
+
+import { sprayerPlugMask } from "../sprayer-glass-transmission";
 
 export type StageView = "sidecar" | "capon" | "exploded";
 
@@ -44,6 +51,11 @@ export const STAGE_VIEWS: ReadonlyArray<{ id: StageView; label: string }> = [
 export type PartBox = { x: number; y: number; width: number; height: number };
 
 export type KitPartLike = {
+    opacity?: number;
+    /** Blend seated internals through tinted glass without painting over its reflections. */
+    blendMode?: "multiply";
+    /** Permanent bottom trim in image space, retained when the part is lifted. */
+    trimBottomPct?: number;
     slot: string;
     zOrder: number;
     explodeIndex: number;
@@ -68,14 +80,25 @@ export type KitPartLike = {
 
 export type KitLike = {
     sku: string;
+    /** The published kit family (e.g. "elegant-30ml-clear-15-415"); the stage exposes it for family-scoped styling. */
+    familyId?: string;
     canvas: { width: number; height: number };
     anchors: { axisX: number; neckAxisX: number | null; seatY: number; baselineY: number; pxPerMm?: number | null };
     parts: KitPartLike[];
+    /** Reviewed bare-glass height and baseline, applied uniformly to every part and view. */
+    glassSizing?: PdpGlassSizing;
     /** Set when the kit was composed from the component register rather than published per SKU. */
-    register?: { bodyId: string; plateKey: string; glass: string; pxPerMm?: number } | null;
+    register?: { bodyId: string; plateKey: string; glass: string; pxPerMm?: number; bodyLayers?: boolean } | null;
+    /** A close-up photograph of the closure for swatches (cap rail, finish chip), where the drawn layer is a
+     * whole assembly that reads tiny at swatch size, e.g. a bulb sprayer with its hose and tube (Jordan 2026-11-03). */
+    capCloseUp?: { url: string; width: number; height: number } | null;
 };
 
 export type StagePart = {
+    /** Optical transmission applied only while the mechanism is seated in glass. */
+    maskImage?: string;
+    opacity?: number;
+    blendMode?: "multiply";
     key: string;
     slot: string;
     url: string;
@@ -85,6 +108,8 @@ export type StagePart = {
     zIndex: number;
     /** The part's box in percent of the canvas; absent for a full-canvas layer. */
     box?: { leftPct: number; topPct: number; widthPct: number; heightPct: number };
+    /** The registered box includes a change in proportions, shared by SVG and HTML renderers. */
+    stretchToBox?: boolean;
     /** Percent of the part's own height hidden from the bottom: a behind-glass layer never shows below the plate's baseline. */
     clipBottomPct?: number;
 };
@@ -103,6 +128,8 @@ export type StageLayout = {
     /** Anchor points in percent of the canvas box, after the frame transform. */
     anchors: Partial<Record<"cap" | "fitment" | "neck" | "body", StagePoint>>;
     baseline: boolean;
+    /** When set, draw the baseline inside the 10:11 canvas at this exact percentage. */
+    baselinePct?: number;
     grid: boolean;
     /** The body's studio (wall, floor, contact shadow), drawn under the kit; null keeps the flat canvas. */
     backdrop: StageBackdropPlacement | null;
@@ -131,20 +158,48 @@ export type StageContext = {
     websiteSku?: string | null;
 };
 
+/** Reducers can separate only when the actual insert and removable cap are present. */
+function separableReducer(kit: KitLike | null | undefined, context: StageContext, full = false): boolean {
+    return context.applicator?.trim().toLowerCase() === "reducer"
+        && Boolean(kit?.parts.some(part => part.slot === "cap"))
+        && Boolean(kit?.parts.some(part => part.slot === "reducer"
+            && (!part.views || part.views.includes(full ? "exploded" : "capon"))));
+}
+
+/** A dropper kit that carries the complete dropper (bulb, collar and pipette in one layer, EXPLODED only)
+ * can lift it out of the glass; otherwise a dropper stays assembled (Jordan 2026-11-03, 18-415 Elegant). */
+function separableDropper(kit: KitLike | null | undefined, context: StageContext): boolean {
+    return context.applicator?.trim().toLowerCase() === "dropper"
+        && Boolean(kit?.parts.some(part => part.slot === "fitment" && part.views?.length === 1 && part.views[0] === "exploded"));
+}
+
+/** A roll-on whose seated insert is cut at the neck may still explode when its kit carries the complete insert
+ * for EXPLODED (the Boston Round 20-400 rollers, generate-boston-rollers.py). */
+function separableRoller(kit: KitLike | null | undefined): boolean {
+    return Boolean(kit?.parts.some(part => part.slot === "roller" && part.views?.length === 1 && part.views[0] === "exploded"));
+}
+
 /** Which views the stage can honestly show for this SKU. */
 export function availableViews(kit: KitLike | null | undefined, context: StageContext): StageView[] {
+    if (isTolaApplicator(context.websiteSku)) return ["capon"];
+    // Only a seated stopper-and-wand photograph is registered for this set.
+    if (rectangleApplicatorGlass(context.websiteSku)) return ["capon"];
+    if (separableDropper(kit, context)) return ["capon", "exploded"];
+    if (requiresAssembledClosure(context.applicator, context.websiteSku) && !separableReducer(kit, context)) return ["capon"];
     const views: StageView[] = ["sidecar"];
     if (!kit?.parts?.length) return views;
+    if (context.applicator?.trim().toLowerCase() === "reducer" && !separableReducer(kit, context)) return ["capon"];
     views.push("capon");
-    if (allowsExplodedClosure(context.applicator, context.family, context.websiteSku)) views.push("exploded");
+    if (separableReducer(kit, context, true) || separableRoller(kit) || allowsExplodedClosure(context.applicator, context.family, context.websiteSku)) views.push("exploded");
     return views;
 }
 
-/** Sidecar collapses to the assembled stack when the closure must stay on (droppers, reducers, bulb sprayers). */
+/** Keep complete tops assembled unless the reducer kit explicitly supplies the separate insert. */
 export function effectiveView(view: StageView, kit: KitLike | null | undefined, context: StageContext): StageView {
+    if (isTolaApplicator(context.websiteSku)) return "capon";
     if (!kit?.parts?.length) return "sidecar";
-    if (view === "sidecar" && requiresAssembledClosure(context.applicator, context.websiteSku)) return "capon";
-    if (view === "exploded" && !allowsExplodedClosure(context.applicator, context.family, context.websiteSku)) return "capon";
+    if (view === "sidecar" && !separableReducer(kit, context) && requiresAssembledClosure(context.applicator, context.websiteSku)) return "capon";
+    if (view === "exploded" && !separableReducer(kit, context, true) && !separableDropper(kit, context) && !separableRoller(kit) && !allowsExplodedClosure(context.applicator, context.family, context.websiteSku)) return "capon";
     return view;
 }
 
@@ -247,6 +302,58 @@ export function glassFrame(
     return { envelope: envelopeOf(key), standOn: key === bodyId ? null : envelopeOf(bodyId) };
 }
 
+/** Catalog-only framing for the long hose and tassel on the Cylinder spray sets. */
+export function catalogTasselViewport(sku: string, layout: Pick<StageLayout, "canvas" | "frame" | "parts">) {
+    const { canvas, frame } = layout;
+    const original = {
+        x: -frame.x / 100 * canvas.width / frame.scale,
+        y: -frame.y / 100 * canvas.height / frame.scale,
+        width: canvas.width / frame.scale,
+        height: canvas.height / frame.scale,
+    };
+    if (!/^gbcyl(?:25|50|100)ansptsl/i.test(sku)) return original;
+    const parts = layout.parts.filter(part => part.slot === "body" || part.slot === "sprayer");
+    if (parts.length < 2) return original;
+    const bounds = parts.map(part => {
+        const left = ((part.box?.leftPct ?? 0) + part.dxPct) / 100 * canvas.width;
+        const top = ((part.box?.topPct ?? 0) + part.dyPct) / 100 * canvas.height;
+        return {
+            left, top,
+            right: left + (part.box?.widthPct ?? 100) / 100 * canvas.width,
+            bottom: top + (part.box?.heightPct ?? 100) / 100 * canvas.height,
+        };
+    });
+    const left = Math.min(...bounds.map(box => box.left));
+    const right = Math.max(...bounds.map(box => box.right));
+    const top = Math.min(...bounds.map(box => box.top));
+    const bottom = Math.max(...bounds.map(box => box.bottom));
+    // Leave a small margin around the entire assembly, enlarging the frame only if necessary.
+    const factor = Math.max(1, (right - left) / (original.width * 0.94), (bottom - top) / (original.height * 0.94));
+    const width = original.width * factor;
+    const height = original.height * factor;
+    const marginX = width * 0.03;
+    const marginY = height * 0.03;
+    return {
+        x: Math.max(right + marginX - width, Math.min(original.x, left - marginX)),
+        y: Math.max(bottom + marginY - height, Math.min(original.y, top - marginY)),
+        width, height,
+    };
+}
+
+// The tassel extends below its collar. Measure the collar at the neck axis
+// in each source cutout instead of using the bottom of the tassel artwork.
+const cylinderTasselCollarFeet: Readonly<Record<string, number>> = {
+    fbee1a783639: 347,
+    "712d98bbe7e9": 407,
+    "47a9ab1ddb17": 370,
+    e4e5d2ed1ee0: 366,
+    "4c9d5e394659": 366,
+    ddcb9cf94339: 372,
+    ed23b1e76217: 347,
+    "42f2c2b395ec": 360,
+    "97417da1f16f": 371,
+};
+
 export function stageLayout(
     kit: KitLike | null | undefined,
     requested: StageView,
@@ -254,6 +361,7 @@ export function stageLayout(
     /** The kit's `glassFrame` on its page, so every SKU of the glass shares this frame. */
     options: Partial<GlassFrame> = {},
 ): StageLayout | null {
+    if (isTolaApplicator(context.websiteSku)) return tolaAssemblyLayout();
     if (!kit?.parts?.length) return null;
     const canvas = kit.canvas ?? PDP_PLATE_CANVAS;
     const view = effectiveView(requested, kit, context);
@@ -289,31 +397,119 @@ export function stageLayout(
         });
     }
 
+    const glass = sorted.find((part) => part.slot === "body");
+    const reviewedFrame = kit.glassSizing && glass
+        ? pdpReviewedGlassFrame(glass.bounds, kit.anchors.axisX,
+            { ...kit.glassSizing, axisPct: (view === "exploded" ? kit.glassSizing.explodedAxisPct : view === "sidecar" ? kit.glassSizing.sidecarAxisPct : undefined) ?? kit.glassSizing.axisPct },
+            canvas.width, canvas.height)
+        : null;
+    // Size the bare glass, with one uniform transform for the entire assembly.
+    // Keep its size and foot fixed when a cap changes or the parts are lifted.
+    if (reviewedFrame) {
+        frame = reviewedFrame;
+        offsets = fixedStageOffsets(sorted, offsets, view, frame, canvas, {
+            insertsFirst: ["cylinder-9ml-17-415", "cylinder-5ml-13-415"].includes(kit.register?.bodyId ?? "")
+                && sorted.some(part => part.slot === "roller" && (kit.register?.bodyLayers === true || part.image.url.startsWith("/local-kits/cylinder9-masters-2026-11-01/"))),
+        });
+    }
+
+    // Lift the assembled fine-mist sprayer slightly to expose the glass shoulder.
+    if (view !== "exploded" && kit.register?.bodyId === "cylinder-9ml-17-415"
+        && sorted.some(part => part.slot === "sprayer") && sorted.some(part => part.slot === "collar")) {
+        for (const part of sorted) {
+            if (part.slot === "sprayer" || part.slot === "collar" || (view === "capon" && part.slot === "overcap")) {
+                const offset = offsets.get(part) ?? { dx: 0, dy: 0 };
+                offsets.set(part, { ...offset, dy: offset.dy - 14 });
+            }
+        }
+    }
+
+    const shoulder = kit.glassSizing?.landmarkY;
+    if (view !== "exploded" && shoulder !== undefined && kit.register?.glass === "Clear"
+        && /^cylinder-(25|50|100)ml-18-415$/.test(kit.register.bodyId)) {
+        // How far the head (sprayer, pump or dropper fitment) moved to reach the shoulder. Its collar,
+        // dip tube or pipette is one mechanism with it and must move the same distance, as in EXPLODED.
+        let mechanismLift = 0;
+        for (const part of sorted) {
+            const seatsOnShoulder = part.slot === "sprayer" || part.slot === "pump" || part.slot === "fitment"
+                || (view === "capon" && isClosureSlot(part.slot));
+            if (!seatsOnShoulder) continue;
+            const offset = offsets.get(part) ?? { dx: 0, dy: 0 };
+            let seat = part.bounds.bottom;
+            if (part.slot === "sprayer" && /AnSpTsl/i.test(kit.sku)) {
+                const hash = part.image.url.split(".").at(-2);
+                const collarFoot = hash ? cylinderTasselCollarFeet[hash] : undefined;
+                if (collarFoot === undefined || !part.box) continue;
+                seat = part.box.y + part.box.height * collarFoot / part.image.height;
+            }
+            if (part.slot === "overcap" && /ClOvrCap$/i.test(kit.sku)) {
+                // This short cover seats on the actuator, above the pump collar.
+                seat = sorted.find(candidate => candidate.slot === "pump")?.bounds.bottom ?? seat;
+            }
+            offsets.set(part, { ...offset, dy: shoulder - seat });
+            if (part.slot === "sprayer" || part.slot === "pump" || part.slot === "fitment") mechanismLift = shoulder - seat - offset.dy;
+        }
+        if (mechanismLift !== 0) {
+            for (const part of sorted) {
+                if (part.slot !== "collar" && part.slot !== "diptube" && part.slot !== "pipette") continue;
+                const offset = offsets.get(part) ?? { dx: 0, dy: 0 };
+                offsets.set(part, { ...offset, dy: offset.dy + mechanismLift });
+            }
+        }
+    }
+
+    // Stable physical-layer keys let CSS translate the same DOM element between views.
+    const occurrences = new Map<string, number>();
     const parts: StagePart[] = sorted.map((part, index) => {
+        const owner = `${part.slot}-${part.componentId ?? "body"}`;
+        const occurrence = occurrences.get(owner) ?? 0;
+        occurrences.set(owner, occurrence + 1);
         const offset = offsets.get(part) ?? { dx: 0, dy: 0 };
-        let clipBottomPct: number | undefined;
+        const tulip = kit.register?.bodyId === "tulip-6ml-13-415";
+        const seatedTulipRoller = tulip && part.slot === "roller" && view === "sidecar";
+        const stretchToBox = seatedTulipRoller || (tulip && part.slot === "body" && part.image.url.includes("/tulip6-clear-master"));
+        // A straight-on 12° backward tilt, foreshortened around the rim.
+        // This keeps the roller centered without relying on SVG's 3D transform origin.
+        const box = part.box && seatedTulipRoller
+            ? { ...part.box, y: kit.anchors.seatY + (part.box.y - kit.anchors.seatY) * Math.cos(Math.PI / 15),
+                height: part.box.height * Math.cos(Math.PI / 15) }
+            : part.box;
+        let clipBottomPct: number | undefined = part.trimBottomPct === undefined ? undefined : Math.max(0, Math.min(100, part.trimBottomPct));
         if (part.box && BEHIND_GLASS_SLOTS.has(part.slot)) {
             const over = part.box.y + part.box.height + offset.dy - kit.anchors.baselineY;
-            if (over > 0.5) clipBottomPct = Math.min(100, (over / part.box.height) * 100);
+            if (over > 0.5) clipBottomPct = Math.max(clipBottomPct ?? 0, Math.min(100, (over / part.box.height) * 100));
         }
         return {
-            key: `${part.slot}-${index}`,
+            key: `${owner}-${occurrence}`,
             slot: part.slot,
             url: part.image.url,
             dxPct: (offset.dx / canvas.width) * 100,
             dyPct: (offset.dy / canvas.height) * 100,
-            zIndex: part.zOrder + 1,
-            ...(part.box ? {
+            // zOrder is a relative priority and can be fractional (a tube
+            // between glass and hardware). CSS z-index requires an integer.
+            zIndex: index + 1,
+            opacity: part.opacity,
+            blendMode: part.blendMode,
+            maskImage: sprayerPlugMask(kit, part, view),
+            ...(stretchToBox ? { stretchToBox } : {}),
+            ...(box ? {
                 box: {
-                    leftPct: (part.box.x / canvas.width) * 100,
-                    topPct: (part.box.y / canvas.height) * 100,
-                    widthPct: (part.box.width / canvas.width) * 100,
-                    heightPct: (part.box.height / canvas.height) * 100,
+                    leftPct: (box.x / canvas.width) * 100,
+                    topPct: (box.y / canvas.height) * 100,
+                    widthPct: (box.width / canvas.width) * 100,
+                    heightPct: (box.height / canvas.height) * 100,
                 },
             } : {}),
             ...(clipBottomPct !== undefined ? { clipBottomPct } : {}),
         };
     });
+
+    // The 25 ml tassel also extends beyond the product-page canvas.
+    if (view !== "exploded" && /^gbcyl25ansptsl/i.test(context.websiteSku ?? "")) {
+        const viewport = catalogTasselViewport(context.websiteSku!, { canvas, frame, parts });
+        const scale = canvas.width / viewport.width;
+        frame = { scale, x: -viewport.x * scale / canvas.width * 100, y: -viewport.y * scale / canvas.height * 100 };
+    }
 
     const anchors: StageLayout["anchors"] = {};
     const body = sorted.find((part) => part.slot === "body") ?? null;
@@ -362,6 +558,9 @@ export function stageLayout(
         floorShadows,
         // the studio's own floor replaces the drawn baseline
         baseline: view !== "exploded" && !backdrop,
+        ...(reviewedFrame ? { baselinePct: view !== "exploded" && /^gbcyl25ansptsl/i.test(context.websiteSku ?? "")
+            ? frame.y + kit.anchors.baselineY * frame.scale / canvas.height * 100
+            : kit.glassSizing!.baselinePct } : {}),
         grid: view === "exploded",
         backdrop,
     };

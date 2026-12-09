@@ -8,13 +8,13 @@ import SanityLiveVisualEditing from "@/components/SanityLiveVisualEditing";
 import { isSanityConfigured } from "@/sanity/lib/client";
 import { sanityFetch } from "@/sanity/lib/live";
 import { JOURNAL_POSTS_QUERY } from "@/sanity/lib/queries";
-import { SITE_URL } from "@/lib/seo";
+import { pageAlternates } from "@/i18n/metadata";
 
 export const metadata: Metadata = {
-    title: { absolute: "Journal — Packaging Insights & Brand Guides | Best Bottles" },
+    title: { absolute: "Packaging Insights & Brand Guides | Best Bottles" },
     description:
         "Expert guides on glass packaging, fragrance, and brand strategy. From bottle selection to scaling your label — insights from the Best Bottles team.",
-    alternates: { canonical: `${SITE_URL}/blog` },
+    alternates: pageAlternates("/blog"),
 };
 
 async function getPosts(): Promise<JournalPost[]> {
@@ -42,7 +42,7 @@ export default async function BlogPage() {
                         From the Lab
                     </p>
                     <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl text-obsidian font-medium mb-3 sm:mb-4 leading-tight">
-                        Journal
+                        Packaging Insights
                     </h1>
                     <p className="text-slate text-[15px] sm:text-base max-w-[520px] leading-relaxed">
                         Expert guides on glass packaging, fragrance, and brand strategy — from the Best Bottles team.

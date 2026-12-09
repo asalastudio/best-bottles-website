@@ -58,7 +58,11 @@ describe("Spanish locale foundation", () => {
         expect(keysOf(es).sort()).toEqual(keysOf(en).sort());
         expect(es.nav.fullCatalog).toBe("Catálogo completo");
         expect(es.nav.browseFullCatalog).toBe("Ver el catálogo completo");
-        expect(es.nav.journal).toBe("Journal");
+        // The articles link carries the footer's name for it in both menus (2026-12-04).
+        expect(es.nav.journal).toBe(es.footer.packagingInsights);
+        expect(en.nav.journal).toBe(en.footer.packagingInsights);
+        expect(en.nav.closures).toBe(en.footer.closuresApplicators);
+        expect(es.nav.closures).toBe(es.footer.closuresApplicators);
         expect(es.nav.journal).not.toBe("Diario");
         expect(es.nav.askGrace).toBe("Preguntar a Gracia");
         expect(es.tabs.grace).toBe("Gracia");

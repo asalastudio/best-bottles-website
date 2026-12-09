@@ -36,6 +36,8 @@ import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import { resolveSelectedSkuKit } from "@/lib/products/pdp-selected-kit";
 import PdpPhotoCanvas from "./PdpPhotoCanvas";
+import ComponentPortraitFrame from "./ComponentPortraitFrame";
+import { componentPortrait } from "@/lib/products/component-portrait";
 import { explodedKitFrame, orderExplodedOvercap, REMOVABLE_KIT_SLOTS, withDetachedCapOffsets } from "@/lib/products/kit-frame";
 import { capacityMlFromSlug, parseProductSlug } from "@/lib/products/group-variant-intent";
 import { pdpStageFrame, pdpStageTransformCss } from "@/lib/products/pdp-stage-frame";
@@ -43,7 +45,6 @@ import { hasRegisterBodyPlate } from "@/lib/products/register-stage-bone";
 import { isReconciledLocalSkuAssetUrl } from "@/lib/products/reconciled-sku-images";
 import { isAssembledOneMlVialImage } from "@/lib/products/one-ml-vial-applicators";
 
-import { useGLTF } from "@react-three/drei";
 import { glassSwatchImage } from "@/lib/products/glass-swatches";
 import FocusedPdpLayout from "./FocusedPdpLayout";
 import type { LocalKitPilot } from "@/lib/products/local-kit-pilot";
@@ -365,9 +366,17 @@ export default function ConfiguratorPdp({
       const b = fam.bodyForGlass?.[g];
       if (b) ids.add(b);
     }
-    for (const id of ids) {
-      try { useGLTF.preload(`/models/bodies-thickness/${id}.glb`); } catch {}
-    }
+    // drei (and three.js with it) loads here on demand, not with the page:
+    // photo-only and mobile PDPs never need it. Same module instance as the
+    // viewer's, so the warmed GLBs land in the cache the viewer reads.
+    let cancelled = false;
+    void import("@react-three/drei").then(({ useGLTF }) => {
+      if (cancelled) return;
+      for (const id of ids) {
+        try { useGLTF.preload(`/models/bodies-thickness/${id}.glb`); } catch {}
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
   }, [fam]);
 
   const activeMeta = activeBase === "none" ? null : CLOSURE_META[activeBase] ?? null;
@@ -465,6 +474,8 @@ export default function ConfiguratorPdp({
   const has3d = hasApproved3d && Boolean(fam) && !fam?.photoOnly;
   const dimensions = { heightWithCap, heightWithoutCap, diameter };
   const showDimensions = requestedStageMode === "dimensions" && hasRealPdpDimensions(dimensions);
+  const componentPhoto = componentPortrait(websiteSku);
+  const portraitHasCap = Boolean(componentPhoto?.capOn?.layers.length) && !showDimensions;
   const showPlate = !(show3d && has3d) && Boolean(plate);
   const showPhoto = !showPlate && !(show3d && has3d) && Boolean(photoFallback);
   const showLive3d = !showPlate && !showPhoto && has3d;
@@ -480,6 +491,11 @@ export default function ConfiguratorPdp({
               {diameter?.trim() ? <DimensionRow label="Diameter" value={diameter} /> : null}
             </dl>
           </div>
+        </div>
+      ) : componentPhoto ? (
+        <div className="relative h-full w-full bg-[#f5f3ef]" data-visual-mode="component-portrait" data-bb-website-sku={websiteSku ?? undefined}>
+          <ComponentPortraitFrame portrait={componentPhoto} label={groupTitle} eager
+            view={withCap ? "capOn" : "capOff"} />
         </div>
       ) : showPlate ? (
         <div className={`relative h-full w-full ${boneStage ? "bg-bone" : "bg-white"}`} data-paper-doll={showKitLayers ? "kit" : heroStage ? "hero" : "plate"}>
@@ -563,11 +579,11 @@ export default function ConfiguratorPdp({
             </span>
           </span>
         ) : <span />}
-        {canCap && (
+        {(canCap || portraitHasCap) && (
           <button type="button" onClick={() => setWithCap((v) => !v)}
                   aria-pressed={withCap} aria-label="Cap on or off"
-                  disabled={!capToggleLive}
-                  title={capToggleLive ? undefined : "Cap-off photograph not published for this colourway yet"}
+                  disabled={!capToggleLive && !portraitHasCap}
+                  title={capToggleLive || portraitHasCap ? undefined : "Cap-off photograph not published for this colourway yet"}
                   className="pointer-events-auto flex items-center gap-2.5 disabled:cursor-not-allowed disabled:opacity-40">
             <span className="text-2xs font-semibold uppercase tracking-label text-obsidian whitespace-nowrap">
               {withCap ? "Cap on" : "Cap off"}
@@ -803,7 +819,7 @@ export default function ConfiguratorPdp({
                    const next = Number(event.target.value);
                    onQtyChange?.(Number.isFinite(next) ? Math.max(1, Math.floor(next)) : 1);
                  }}
-                 className="w-12 min-w-0 bg-transparent text-center text-md font-semibold text-obsidian tabular-nums outline-none" />
+                 className="w-12 min-w-0 bg-transparent text-center text-md font-semibold text-obsidian tabular-nums" />
           <button type="button" aria-label="Increase quantity"
                   onClick={() => onQtyChange?.(qty + 1)}
                   className="px-3.5 py-2.5 text-obsidian hover:text-muted-gold
@@ -850,11 +866,13 @@ export default function ConfiguratorPdp({
     try { void navigator.clipboard.writeText(resolvedSku); setSkuCopied(true); setTimeout(() => setSkuCopied(false), 1400); } catch {}
   };
 
-  /* 1. Glass Finish — the colourways this family sells, as cards */
+  /* 1. Glass / Body Finish — the colourways this family sells, as cards */
+  const isMetalAtomizer = /atomizer/i.test(groupTitle);
+  const bodyFinishLabel = isMetalAtomizer ? "Body Finish" : "Glass Finish";
   const glassStep = isBottle && (glassOptions?.length ?? 0) > 0 ? (
     <div>
       <p className="mb-3 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-label text-slate">
-        1. Glass Finish
+        1. {bodyFinishLabel}
         <span className="normal-case tracking-normal text-caption text-obsidian ml-0.5">· {glassLabel}</span>
       </p>
       <div className="grid grid-cols-4 gap-2 lg:grid-cols-[repeat(auto-fill,minmax(56px,72px))]">
@@ -897,7 +915,7 @@ export default function ConfiguratorPdp({
   /* Your Configuration — the spec card with the resolved SKU */
   const configRows: Array<[string, string]> = isBottle ? [
       ["Family", groupTitle],
-      ["Glass Finish", glassLabel],
+      [bodyFinishLabel, glassLabel],
       ...(neckSize ? [["Neck Finish", neckSize] as [string, string]] : []),
       ["Closure", activeMeta?.name ?? "Bottle only"],
       ...(finishLabel ? [["Closure Finish", finishLabel] as [string, string]] : []),
@@ -966,6 +984,8 @@ export default function ConfiguratorPdp({
     </div>
   ) : null;
 
+  const closureStepNumber = (glassStep ? 1 : 0) + (rollerStep ? 1 : 0) + 1;
+
   const stepPanel = (
     <div className="min-w-0">
       {identity}
@@ -974,7 +994,7 @@ export default function ConfiguratorPdp({
       {glassStep ? <div className="mt-5">{glassStep}</div> : null}
       {rollerStep}
       <div className="mt-5 pt-4 border-t border-champagne/50">
-        {finishRow(false, isBottle ? "3. Closure Finish" : productPresentation?.optionLabel ?? "Product Option")}
+        {finishRow(false, isBottle ? `${closureStepNumber}. Closure Finish` : productPresentation?.optionLabel ?? "Product Option")}
       </div>
       <div className="focused-pdp-cta-cluster mt-5" data-pdp-cta-cluster="above-fold">
         {ctaStack}

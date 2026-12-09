@@ -38,20 +38,22 @@ describe("mobile homepage redesign", () => {
 
     it("exposes bottle families immediately after the hero with real family data", () => {
         const html = renderToStaticMarkup(createElement(CollectionShopping, { data: null }));
-        expect(html.indexOf("Where would you like to start?")).toBeGreaterThan(html.indexOf("Contained."));
-        expect(html.indexOf('<section id="shop-families"')).toBeGreaterThan(html.indexOf("Where would you like to start?"));
+        expect(html.indexOf("Three Ways to Select Your Bottle")).toBeGreaterThan(html.indexOf("Contained."));
+        expect(html.indexOf('<section id="shop-families"')).toBeGreaterThan(html.indexOf("Three Ways to Select Your Bottle"));
         expect(html.indexOf('<section id="shop-families"')).toBeLessThan(html.indexOf('<section id="shop-collections"'));
         expect(html).toContain("Cylinder");
         expect(html).toContain("Boston Round");
         expect(html).toContain('href="/bottle-families"');
         expect(html).toContain("Beautifully");
         expect(html).toContain("Contained.");
-        expect(html).toContain("Glass packaging for fragrance &amp; beauty brands.");
+        expect(html).toContain("Premium glass bottles and closures for beauty, fragrance, and wellness brands.");
         expect(html).toContain("Shop bottles");
         expect(html).toContain("Build Your Bottle");
         expect(html).not.toContain("Build Your Bottle →");
         expect(html).toContain('href="/matrix"');
-        expect(html).toContain('href="/catalog"');
+        // Shop bottles leads to the shape choice (2026-11-04): the Bottle Families page on desktop, the shape sheet on phones.
+        expect(html).toContain('href="/bottle-families"');
+        expect(html).toContain('data-testid="hero-shop-bottles"');
     });
 
     it("opens the family rail with Cylinder, Boston Round, Round, then Circle", () => {

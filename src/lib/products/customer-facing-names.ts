@@ -1,7 +1,9 @@
+import { rectangleApplicatorGlass, RECTANGLE_APPLICATOR_SLUG } from "./rectangle-applicator";
 import { normalizeImportedCapColor } from "./cap-finish-evidence";
 import { decoratedCapFinish } from "./decorated-cap-finish";
 import { getFinishFromWebsiteSku } from "@/lib/paper-doll/tokens.generated";
 import { displayApplicatorName } from "@/lib/catalogFilters";
+import { inferGroupApplicatorTypes, inferVariantApplicator } from "./applicator-inference";
 
 export type CustomerFacingNameConfidence = "high" | "medium" | "fallback";
 
@@ -118,6 +120,12 @@ const WEBSITE_SKU_FINISH_PATTERNS: Array<[RegExp, string]> = [
     [/Sl|Slv/i, "Silver"],
 ];
 
+/** "Lotion Bottle Bottle with Cap" → "Lotion Bottle with Cap". Nine stored group names (and their Shopify titles)
+ * carried the doubled word (2026-11-07); every name this module returns passes through here so one never renders. */
+export function collapseRepeatedWords(value: string): string {
+    return value.replace(/\b(\w+)(?:\s+\1\b)+/gi, "$1").replace(/\s+/g, " ").trim();
+}
+
 function clean(value: string | null | undefined): string | null {
     if (typeof value !== "string") return null;
     const trimmed = value.replace(/\s+/g, " ").trim();
@@ -136,6 +144,9 @@ function titleCase(value: string): string {
 }
 
 function cleanCapacity(group?: CustomerFacingNameGroupInput | null, variant?: CustomerFacingNameVariantInput | null): string | null {
+    // This legacy family says "3 ml" in text but is the catalogued 3.3 ml bottle.
+    if (group?.slug === "cylinder-3.3ml-clear-12mm-finemist"
+        || ["GBSpry3mlClBlk", "GBSpry3mlClWht"].includes(variant?.websiteSku ?? "")) return "3.3 ml";
     const capacity = clean(variant?.capacity) ?? clean(group?.capacity);
     if (capacity) {
         const ml = capacity.match(/(\d+(?:\.\d+)?)\s*ml/i);
@@ -153,7 +164,19 @@ function cleanColor(group?: CustomerFacingNameGroupInput | null, variant?: Custo
     return clean(variant?.color) ?? clean(group?.color);
 }
 
+function isTallSleek(group?: CustomerFacingNameGroupInput | null, variant?: CustomerFacingNameVariantInput | null): boolean {
+    return /^tall-rectangle-10ml-clear-13-415(?:-|$)/.test(group?.slug ?? "")
+        || /^GBTallRect10/i.test(variant?.websiteSku ?? "");
+}
+
+function isPillar(group?: CustomerFacingNameGroupInput | null, variant?: CustomerFacingNameVariantInput | null): boolean {
+    return /^pillar-9ml-clear-/.test(group?.slug ?? "") || /^GBPillar9/i.test(variant?.websiteSku ?? "");
+}
+
 function cleanFamily(group?: CustomerFacingNameGroupInput | null, variant?: CustomerFacingNameVariantInput | null): string | null {
+    if (isPillar(group, variant)) return "Pillar";
+    if (isTallSleek(group, variant)) return "Sleek";
+    if (/^tulip-(?:5|6)ml-/.test(group?.slug ?? "") || /^GBTulip(?:Amb5|6)/.test(variant?.websiteSku ?? "")) return "Tulip";
     const family = clean(variant?.family) ?? clean(group?.family);
     return key(family) === "cylinder" && isTallNineMlCylinder(group, variant) ? "Tall Cylinder" : family;
 }
@@ -165,13 +188,15 @@ function isTallNineMlCylinder(group?: CustomerFacingNameGroupInput | null, varia
 }
 
 function productEvidence(variant?: CustomerFacingNameVariantInput | null, group?: CustomerFacingNameGroupInput | null): string {
+    // A null stored applicator is filled from code evidence (see applicator-inference.ts), so the 30 ml Cylinder
+    // sprays read "Perfume Spray Bottle" and not the "Bottle with Cap" the empty field produced.
     return [
-        variant?.applicator,
+        inferVariantApplicator(variant),
         variant?.componentGroup,
         variant?.itemName,
         variant?.graceSku,
         variant?.websiteSku,
-        ...(group?.applicatorTypes ?? []),
+        ...inferGroupApplicatorTypes(group),
         group?.displayName,
         group?.category,
     ].filter(Boolean).join(" ").toLowerCase();
@@ -311,10 +336,14 @@ function composeBaseName(group?: CustomerFacingNameGroupInput | null, variant?: 
 
 function buildFallback(args: CustomerFacingNameArgs): CustomerFacingProductName {
     let fallback = clean(args.fallbackName) ?? clean(args.variant?.itemName) ?? clean(args.group?.displayName) ?? "Best Bottles Product";
-    if (isTallNineMlCylinder(args.group, args.variant) && !/\btall cylinder\b/i.test(fallback)) {
+    if (isPillar(args.group, args.variant)) fallback = fallback.replace(/\b(?:Tall Cylinder|Cylinder)\b/i, "Pillar");
+    if (!isPillar(args.group, args.variant) && isTallNineMlCylinder(args.group, args.variant) && !/\btall cylinder\b/i.test(fallback)) {
         fallback = fallback.replace(/\bCylinder\b/i, "Tall Cylinder");
     }
-    fallback = displayApplicatorName(fallback);
+    if (isTallSleek(args.group, args.variant)) {
+        fallback = fallback.replace(/\b(?:Tall )?Rectangle\b/i, "Sleek");
+    }
+    fallback = collapseRepeatedWords(displayApplicatorName(fallback));
     return {
         displayName: fallback,
         shortName: fallback,
@@ -338,7 +367,7 @@ function isComponent(args: CustomerFacingNameArgs): boolean {
 function componentName(args: CustomerFacingNameArgs): CustomerFacingProductName {
     const base = clean(args.group?.displayName) ?? clean(args.fallbackName) ?? clean(args.variant?.itemName) ?? "Best Bottles Component";
     const finish = resolveFinish(args.variant);
-    const displayName = displayApplicatorName(`${base}${finish && !key(base).includes(key(finish)) ? ` - ${finish}` : ""}`);
+    const displayName = collapseRepeatedWords(displayApplicatorName(`${base}${finish && !key(base).includes(key(finish)) ? ` - ${finish}` : ""}`));
     return {
         displayName,
         shortName: displayName,
@@ -354,6 +383,13 @@ export function getCustomerFacingProductName(args: CustomerFacingNameArgs): Cust
     // A name staff typed on purpose wins over the generated one, as written. The SKU's finish is still
     // appended ("… - Shiny Gold"), so the variants of one product stay told apart the way they are now.
     const custom = clean(args.group?.customName);
+    if (!custom && (rectangleApplicatorGlass(args.variant?.websiteSku) || args.group?.slug === RECTANGLE_APPLICATOR_SLUG)) {
+        const displayName = "9 ml Rectangle Applicator Bottle";
+        const glass = rectangleApplicatorGlass(args.variant?.websiteSku);
+        return { displayName, shortName: displayName, variantLabel: glass, seoName: displayName,
+            altText: glass ? displayName + ", " + glass.toLowerCase() + " glass with matching stopper" : displayName,
+            confidence: "high", sourceReason: "exact Rectangle glass-stopper source identities" };
+    }
     if (!custom && isComponent(args)) return componentName(args);
     const baseName = custom ?? composeBaseName(args.group, args.variant);
     if (!baseName) return buildFallback(args);
@@ -365,7 +401,7 @@ export function getCustomerFacingProductName(args: CustomerFacingNameArgs): Cust
     const displayName = custom
         ? `${custom}${finish ? ` - ${finish}` : ""}`
         // "10 ml Atomizer" + "Atomizer Bottle" must not read "Atomizer Atomizer Bottle".
-        : displayApplicatorName(`${baseName} ${productType}${finish ? ` - ${finish}` : ""}`.replace(/\s+/g, " ").replace(/\b(\w+) \1\b/gi, "$1").trim());
+        : collapseRepeatedWords(displayApplicatorName(collapseRepeatedWords(`${baseName} ${productType}${finish ? ` - ${finish}` : ""}`)));
     const variantLabel = finish ?? (resolvedType ? productType : null);
     const confidence: CustomerFacingNameConfidence = custom || (args.variant && resolvedType) ? "high" : resolvedType ? "medium" : "fallback";
 

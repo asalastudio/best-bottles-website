@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Footer from "@/components/Footer";
 import { buildCatalogSearchArgs } from "@/lib/catalogSearchClient";
-import { searchCatalogServer } from "@/lib/catalogServer";
+import { searchCatalogServer, withCatalogHeroes } from "@/lib/catalogServer";
+
+/** Results sent to the browser carry the hero rows for their SKUs (catalog-heroes.server.ts). */
+const searchWithHeroes = async (args: Parameters<typeof searchCatalogServer>[0]) => withCatalogHeroes(await searchCatalogServer(args));
 import { applicationCatalogSurface } from "@/lib/catalogSurface";
 import { paramsToFilters } from "@/lib/catalogFilters";
 import { applicationLandingRedirect, parseBrowseContext } from "@/lib/products/focused-shopping";
@@ -10,14 +13,26 @@ import ApplicationFinderClient from "./ApplicationFinderClient";
 import { getLocale } from "next-intl/server";
 import { defaultLocale, isLocale, type AppLocale } from "@/i18n/config";
 import { localizeHref } from "@/i18n/paths";
+import { pageAlternates } from "@/i18n/metadata";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export const metadata: Metadata = {
-    title: { absolute: "Find Bottles by Application | Best Bottles" },
-    description: "Find wholesale bottles by dispensing application, capacity, and fitment.",
-};
+/**
+ * The finder is a guided way into one filtered catalog view, the one
+ * applicationLandingRedirect names for the bare route. That catalog view is
+ * the canonical page; the finder points at it rather than at itself.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ application: string }> }): Promise<Metadata> {
+    const { application } = await params;
+    const pathname = `/catalog/application/${application}`;
+    const canonicalPath = applicationLandingRedirect(pathname, new URLSearchParams()) ?? pathname;
+    return {
+        title: { absolute: "Find Bottles by Application | Best Bottles" },
+        description: "Find wholesale bottles by dispensing application, capacity, and fitment.",
+        alternates: pageAlternates(pathname, canonicalPath),
+    };
+}
 
 function toURLSearchParams(input: Record<string, string | string[] | undefined>): URLSearchParams {
     const params = new URLSearchParams();
@@ -67,10 +82,10 @@ export default async function ApplicationFinderPage({
         view: "visual",
         limit: 240,
     });
-    const unrefinedPromise = searchCatalogServer(unrefinedArgs);
+    const unrefinedPromise = searchWithHeroes(unrefinedArgs);
     const activePromise = JSON.stringify(activeArgs) === JSON.stringify(unrefinedArgs)
         ? unrefinedPromise
-        : searchCatalogServer(activeArgs);
+        : searchWithHeroes(activeArgs);
     const [unrefinedFacetSource, initialResult] = await Promise.all([unrefinedPromise, activePromise]);
     const search = urlSearchParams.toString();
 

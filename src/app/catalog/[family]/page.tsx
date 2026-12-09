@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Footer from "@/components/Footer";
-import { searchCatalogServer } from "@/lib/catalogServer";
+import { searchCatalogServer, withCatalogHeroes } from "@/lib/catalogServer";
+
+/** Results sent to the browser carry the hero rows for their SKUs (catalog-heroes.server.ts). */
+const searchWithHeroes = async (args: Parameters<typeof searchCatalogServer>[0]) => withCatalogHeroes(await searchCatalogServer(args));
 import { paramsToFilters } from "@/lib/catalogFilters";
 import { buildCatalogSearchArgs } from "@/lib/catalogSearchClient";
 import { familyCatalogSurface } from "@/lib/catalogSurface";
@@ -12,7 +15,7 @@ import FamilyPageClient from "./FamilyPageClient";
 import { getLocale } from "next-intl/server";
 import { defaultLocale, isLocale, type AppLocale } from "@/i18n/config";
 import { localizeFamilyName } from "@/i18n/catalogCopy";
-import { buildHreflangAlternates } from "@/i18n/metadata";
+import { pageAlternates } from "@/i18n/metadata";
 import { localizeHref } from "@/i18n/paths";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +56,7 @@ export async function generateMetadata({
         description: locale === "es"
             ? `Encuentra frascos ${familyLabel} al por mayor por aplicación y capacidad, luego abre la ficha exacta para especificaciones y pedidos.`
             : `Find wholesale ${family} bottles by application and capacity, then open an exact product page for specifications and ordering.`,
-        alternates: buildHreflangAlternates(path),
+        alternates: pageAlternates(path),
     };
 }
 
@@ -69,7 +72,10 @@ export default async function FamilyLandingPage({
     if (!family) notFound();
 
     const urlSearchParams = toURLSearchParams(resolvedSearchParams);
-    const landingRedirect = familyLandingRedirect(family, urlSearchParams);
+    const canonicalRoute = familyToSlug(family);
+    const landingRedirect = routeSlug !== canonicalRoute
+        ? `/catalog/${canonicalRoute}${urlSearchParams.size ? `?${urlSearchParams}` : ""}`
+        : familyLandingRedirect(family, urlSearchParams);
     if (landingRedirect) {
         const localeValue = await getLocale();
         const locale: AppLocale = isLocale(localeValue) ? localeValue : defaultLocale;
@@ -94,10 +100,10 @@ export default async function FamilyLandingPage({
         view: "visual",
         limit: 240,
     });
-    const baseCatalogPromise = searchCatalogServer(baseArgs);
+    const baseCatalogPromise = searchWithHeroes(baseArgs);
     const activeCatalogPromise = JSON.stringify(activeArgs) === JSON.stringify(baseArgs)
         ? baseCatalogPromise
-        : searchCatalogServer(activeArgs);
+        : searchWithHeroes(activeArgs);
     const [baseCatalog, initialResult, editorial] = await Promise.all([
         baseCatalogPromise,
         activeCatalogPromise,

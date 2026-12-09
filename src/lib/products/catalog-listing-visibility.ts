@@ -9,6 +9,9 @@ const HIDDEN_CATALOG_GROUPS = new Set([
     // LBMetalSilver1oz: a silver metal-shell bottle the legacy site lists as no
     // longer available (Jordan, 2026-09-25: take it off the new catalog).
     "lotion-bottle-30ml-clear-18mm",
+    // AntqSprBulbLavender: a stray copy of the lavender bulb sprayer, which is
+    // already a colourway of vintage-bulb-sprayer-18-415 (Jordan, 2026-11-17).
+    "vintage-bulb-sprayer",
 ]);
 
 // Groups that stay listed only while they still hold variants. The webhook-made
@@ -36,12 +39,18 @@ export function isMissingHeroSource(variant: { websiteSku?: string | null; grace
         || (variant.graceSku && missingGraceSkus.has(variant.graceSku)));
 }
 
+// Groups held off the catalog until they have source images. Matched without
+// case: production files the press-fit and specialty caps as
+// cap-closure-PRESS-FIT and cap-closure-SPECIAL, which an exact match missed,
+// so the press-fit group was listed as a "Product image coming soon" card.
+const SOURCE_HOLD_GROUPS = new Set([
+    "unknown-0ml-clear", "cap-closure-13-425", "cap-closure-22-400",
+    "cap-closure-24-400", "cap-closure-press-fit", "cap-closure-specialty",
+    "cap-closure-special", "dropper-17-415", "roll-on-fitment",
+]);
+
 export function hasCatalogSourceHold(slug: string): boolean {
-    return new Set([
-        "unknown-0ml-clear", "cap-closure-13-425", "cap-closure-22-400",
-        "cap-closure-24-400", "cap-closure-Press-Fit", "cap-closure-Specialty",
-        "dropper-17-415", "roll-on-fitment",
-    ]).has(slug);
+    return SOURCE_HOLD_GROUPS.has(slug.toLowerCase());
 }
 
 // Test and internal records ("Internal") are never listed, whatever their slug.

@@ -1,3 +1,4 @@
+import { bostonDropperFinish } from "@/lib/products/boston-dropper-finish";
 /**
  * Product page model (design handoff `design_handoff_pdp_3a`, option 3a
  * desktop / 4a mobile). One page per shape + size + fitment type; the customer
@@ -13,6 +14,7 @@
  */
 import type { ProductGroupPayload, ProductVariant } from "@/app/products/[slug]/ProductDetailClient";
 import { decoratedCapFinish } from "@/lib/products/decorated-cap-finish";
+import { rectangleApplicatorGlass } from "../rectangle-applicator";
 import { normalizeImportedCapColor } from "@/lib/products/cap-finish-evidence";
 import { getFinishFromWebsiteSku } from "@/lib/paper-doll/tokens.generated";
 import { CANONICAL_GLASS_COLORS, canonicalGlassColor, catalogFitmentLabel, displayApplicatorName } from "@/lib/catalogFilters";
@@ -75,7 +77,11 @@ function clean(value: string | null | undefined): string | null {
 
 /** The finish a cap is sold as: "Black with Dots", "Matte Copper", "Shiny Silver". */
 export function capFinishName(variant: ProductVariant): string {
+    const rectangleGlass = rectangleApplicatorGlass(variant.websiteSku);
+    if (rectangleGlass) return rectangleGlass;
     const normalised = normalizeImportedCapColor(variant);
+    const bostonFinish = bostonDropperFinish(normalised);
+    if (bostonFinish) return bostonFinish;
     const dotted = decoratedCapFinish(normalised);
     if (dotted) return dotted;
     const stored = clean(normalised.capColor);
@@ -273,10 +279,10 @@ export function capacityEyebrow(group: Pick<PdpGroup, "family" | "capacity" | "c
     return [group.family, capacity, clean(group.neckThreadSize)].filter(Boolean).map((part) => String(part).toUpperCase()).join(" · ");
 }
 
-export function pageTitle(group: Pick<PdpGroup, "family" | "capacity" | "capacityMl" | "color">, fitment: string | null): string {
+export function pageTitle(group: Pick<PdpGroup, "family" | "capacity" | "capacityMl" | "color"> & { slug?: string }, fitment: string | null): string {
     const capacity = group.capacityMl != null ? `${group.capacityMl} ml` : clean(group.capacity)?.split(" (")[0] ?? "";
     const glass = glassLabel(group.color);
-    const family = clean(group.family) ?? "Bottle";
+    const family = /^tulip-(?:5|6)ml-/.test(group.slug ?? "") ? "Tulip" : clean(group.family) ?? "Bottle";
     // A bulb sprayer page is named as the tab title names it, tassel included: it is not a plain "Spray Bottle".
     const type = fitment
         ? /bulb sprayer/i.test(fitment) ? `Vintage-Style Bulb Sprayer Bottle${/tassel/i.test(fitment) ? " with Tassel" : ""}`
@@ -328,6 +334,10 @@ export function variantTitle(title: string, option: string | null): string {
 
 export const SHIPS_IN_COPY = "ships in 1–3 business days";
 
+/**
+ * The availability line by the title. The case count is not part of it, and the product page shows the line
+ * only when the item cannot ship as usual (Best Bottles, 2026-12-01): an in-stock bottle needs no line.
+ */
 export function statusLine(variant: ProductVariant | null | undefined): { inStock: boolean; text: string } {
     const status = clean(variant?.stockStatus);
     const inStock = status === "In Stock" || status === "Available to order";
@@ -336,7 +346,6 @@ export function statusLine(variant: ProductVariant | null | undefined): { inStoc
     else if (inStock) parts.push("In stock", SHIPS_IN_COPY);
     else if (isSoldOutStockStatus(status)) parts.push("Out of stock");
     else parts.push(status);
-    if (variant?.caseQuantity && variant.caseQuantity > 1) parts.push(`${variant.caseQuantity.toLocaleString("en-US")} per case`);
     return { inStock, text: parts.join(" · ") };
 }
 
@@ -348,7 +357,7 @@ export function tiersFor(variant: ProductVariant | null | undefined): DisplayVol
         webPrice1pc: variant.webPrice1pc,
         webPrice10pc: variant.webPrice10pc,
         webPrice12pc: variant.webPrice12pc,
-        priceTiers: variant.priceTiers?.map((tier) => ({ minQty: tier.minQty, unitPrice: tier.unitPrice })) ?? null,
+        priceTiers: variant.priceTiers?.map((tier) => ({ minQty: tier.minQty, unitPrice: tier.unitPrice, totalPrice: tier.totalPrice })) ?? null,
     });
 }
 
@@ -393,9 +402,11 @@ export function callouts(variant: ProductVariant | null | undefined, capName: st
     const applicator = clean(variant.applicator);
     if (applicator && applicator !== "N/A" && applicator !== "Cap/Closure") {
         const roller = rollerIdFor(applicator);
+        const overRimRoller = roller && variant.family === "Cylinder" && neck === "16mm"
+            && [28, 50].includes(variant.capacityMl ?? 0);
         const line1 = roller ? `${displayApplicatorName(applicator)} insert` : displayApplicatorName(applicator);
         const line2 = neck
-            ? roller ? `Press-fit into ${neck} neck` : thread ? `Threads onto ${neck} neck` : `Fits ${neck} neck`
+            ? overRimRoller ? `Fits over the ${neck} rim` : roller || applicator.toLowerCase() === "reducer" ? `Press-fit into ${neck} neck` : thread ? `Threads onto ${neck} neck` : `Fits ${neck} neck`
             : null;
         out.push({ key: "fitment", title: "FITMENT", line1, line2 });
     }
@@ -491,10 +502,13 @@ export function collectionDescription(band: CollectionBand, groups: readonly Col
     return `${band.subtitle} ${members.length} ${noun}${familyText ? ` across ${familyText}` : ""}${range}.`;
 }
 
-export function buildYourBottleHref(group: Pick<PdpGroup, "family">, collection: CollectionBand | null): string {
+/** The product page opens the whole family with this exact product chosen. It no longer passes its collection
+ * (`shop=roll-on-bottles`): that hid every bottle without the collection's fitment, so a 28 ml roll-on's
+ * "Start building" lost the 25, 50 and 100 ml Cylinders (Jordan, 2026-11-07). Collection pages still narrow. */
+export function buildYourBottleHref(group: Pick<PdpGroup, "family">, sku?: string | null): string {
     const params = new URLSearchParams();
     if (group.family) params.set("family", group.family);
-    if (collection) params.set("shop", collection.key);
+    if (sku) params.set("sku", sku);
     params.set("from", "pdp");
     return `/matrix?${params.toString()}`;
 }
