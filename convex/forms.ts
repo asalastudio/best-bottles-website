@@ -1,5 +1,7 @@
-import { internalQuery, mutation } from "./_generated/server";
+import { internalAction, internalQuery, mutation } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { v } from "convex/values";
+import { buildFormAlertEmail, parseAlertRecipients, shouldSendFormAlert } from "./lib/formAlerts";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
@@ -69,19 +71,120 @@ export const submit = mutation({
             throw new Error("Too many submissions. Please wait a few minutes and try again.");
         }
 
-        return await ctx.db.insert("formSubmissions", {
+        const name = trimOptional(args.name, 200);
+        const company = trimOptional(args.company, 200);
+        const phone = trimOptional(args.phone, 60);
+        const message = trimOptional(args.message, 5000);
+        const products = trimOptional(args.products, 5000);
+        const quantities = trimOptional(args.quantities, 2000);
+        const rfqLineItems = args.rfqLineItems?.slice(0, 100);
+        const source = trimOptional(args.source, 120);
+
+        const submissionId = await ctx.db.insert("formSubmissions", {
             formType: args.formType,
             email,
-            name: trimOptional(args.name, 200),
-            company: trimOptional(args.company, 200),
-            phone: trimOptional(args.phone, 60),
-            message: trimOptional(args.message, 5000),
-            products: trimOptional(args.products, 5000),
-            quantities: trimOptional(args.quantities, 2000),
-            rfqLineItems: args.rfqLineItems?.slice(0, 100),
-            source: trimOptional(args.source, 120),
+            name,
+            company,
+            phone,
+            message,
+            products,
+            quantities,
+            rfqLineItems,
+            source,
             submittedAt: now,
         });
+
+        if (shouldSendFormAlert(args.formType)) {
+            await ctx.scheduler.runAfter(0, internal.forms.sendSubmissionAlert, {
+                submissionId: String(submissionId),
+                formType: args.formType,
+                email,
+                name,
+                company,
+                phone,
+                message,
+                products,
+                quantities,
+                rfqLineItems: rfqLineItems?.map((item) => ({
+                    sku: item.sku,
+                    websiteSku: item.websiteSku,
+                    name: item.name,
+                    quantity: item.quantity,
+                    unitPrice: item.unitPrice,
+                    notes: item.notes,
+                })),
+                source,
+                submittedAt: now,
+            });
+        }
+
+        return submissionId;
+    },
+});
+
+export const sendSubmissionAlert = internalAction({
+    args: {
+        submissionId: v.string(),
+        formType: v.union(
+            v.literal("sample"),
+            v.literal("quote"),
+            v.literal("contact"),
+            v.literal("newsletter")
+        ),
+        email: v.string(),
+        name: v.optional(v.string()),
+        company: v.optional(v.string()),
+        phone: v.optional(v.string()),
+        message: v.optional(v.string()),
+        products: v.optional(v.string()),
+        quantities: v.optional(v.string()),
+        rfqLineItems: v.optional(v.array(v.object({
+            sku: v.string(),
+            websiteSku: v.optional(v.string()),
+            name: v.string(),
+            quantity: v.number(),
+            unitPrice: v.optional(v.union(v.number(), v.null())),
+            notes: v.optional(v.string()),
+        }))),
+        source: v.optional(v.string()),
+        submittedAt: v.number(),
+    },
+    handler: async (_ctx, args) => {
+        const apiKey = process.env.RESEND_API_KEY?.trim();
+        if (!apiKey) {
+            console.warn(
+                `[forms.sendSubmissionAlert] RESEND_API_KEY not configured; skipped alert for ${args.formType} (${args.submissionId}).`,
+            );
+            return { sent: false, reason: "missing_api_key" as const };
+        }
+
+        const to = parseAlertRecipients(process.env.FORM_ALERT_TO);
+        const from = process.env.RESEND_FROM?.trim() || "Best Bottles <notifications@bestbottles.com>";
+        const { subject, text, html } = buildFormAlertEmail(args);
+
+        const response = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${apiKey}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                from,
+                to,
+                reply_to: args.email,
+                subject,
+                text,
+                html,
+            }),
+        });
+
+        if (!response.ok) {
+            const detail = await response.text().catch(() => "");
+            throw new Error(`Resend API returned HTTP ${response.status}: ${detail.slice(0, 300)}`);
+        }
+
+        const body = (await response.json().catch(() => null)) as { id?: string } | null;
+        return { sent: true, id: body?.id ?? null };
     },
 });
 
