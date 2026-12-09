@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { localPdpComponentKits } from "../src/lib/paper-doll/local-component-kits";
 import { approvedComponentKit } from "../src/lib/paper-doll/approved-component-kits";
+import { parseProductSlug } from "../src/lib/products/group-variant-intent";
+import { getCustomerFacingProductName } from "../src/lib/products/customer-facing-names";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const SKUS = ["GB1mlAmbVBlk", "GB1mlAmbVialWht", "GB1mlVBlk", "GB1mlVWht"];
@@ -35,5 +37,29 @@ describe("1 ml plug vial product pages (2026-11-25)", () => {
         for (const host of ["best-bottles-website.vercel.app", "www.bestbottles.com", null]) {
             expect(localPdpComponentKits(host, "kits", variants)).toEqual({});
         }
+    });
+
+    it("matches plug neck grammar for the redesigned PDP and names 1 ml vials with Plug", () => {
+        expect(parseProductSlug("vial-1ml-amber-Plug")).toEqual({
+            family: "vial",
+            capacityMl: 1,
+            color: "amber",
+            neck: "plug",
+            closure: null,
+        });
+        expect(parseProductSlug("vial-1ml-clear-Plug")).toEqual({
+            family: "vial",
+            capacityMl: 1,
+            color: "clear",
+            neck: "plug",
+            closure: null,
+        });
+        expect(getCustomerFacingProductName({
+            group: { slug: "vial-1ml-amber-Plug", displayName: "1 ml Amber Vial Bottle with Cap", family: "Vial", color: "Amber" },
+        }).displayName).toBe("1 ml Amber Vial Bottle with Plug");
+        expect(getCustomerFacingProductName({
+            group: { slug: "vial-1ml-clear-Plug", displayName: "1 ml Clear Vial Bottle with Cap", family: "Vial", color: "Clear" },
+            variant: { websiteSku: "GB1mlVBlk" },
+        }).displayName).toBe("1 ml Clear Vial Bottle with Plug - Black");
     });
 });

@@ -250,7 +250,7 @@ export function familyForSlug(slug: string): ConfiguratorFamily | null {
  * A slug outside it (cylinder-9ml-clear, cylinder-118ml-clear) derives nothing.
  */
 const SLUG_GRAMMAR =
-  /^([a-z]+(?:-[a-z]+)*?)-(\d+(?:\.\d+)?ml)-([a-z]+(?:-[a-z]+)*?)-(\d+-\d+|\d+mm|ground)(?:-([a-z]+(?:-[a-z]+)*))?$/;
+  /^([a-z]+(?:-[a-z]+)*?)-(\d+(?:\.\d+)?ml)-([a-z]+(?:-[a-z]+)*?)-(\d+-\d+|\d+mm|ground|plug)(?:-([a-z]+(?:-[a-z]+)*))?$/;
 // groups: 1 family · 2 capacity · 3 colour · 4 neck · 5 closure (optional)
 
 /** slug colour token -> glass preset, where one exists; other colours keep
