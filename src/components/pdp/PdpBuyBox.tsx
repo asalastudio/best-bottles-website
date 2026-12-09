@@ -166,7 +166,7 @@ export default function PdpBuyBox({
                             >
                                 {/* Use a verified lossless thumbnail when present. Otherwise serve the native register
                                     layer directly: the image optimizer's private-IP guard can reject Blob on NAT64. */}
-                                {rollerImage && <Image className={styles.rollerImage} src={displayDerivativeUrl(rollerImage, 128) ?? rollerImage} alt="" width={44} height={44} loading="lazy" unoptimized />}
+                                {rollerImage && <Image className={styles.rollerImage} src={displayDerivativeUrl(rollerImage, 128) ?? rollerImage} alt="" width={44} height={44} loading="eager" unoptimized />}
                                 <span>{roller.label}</span>
                             </button>
                         );
