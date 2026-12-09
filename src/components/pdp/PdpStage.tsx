@@ -334,8 +334,8 @@ export default function PdpStage({
                                             draggable={false}
                                             decoding="async"
                                             loading="eager"
-                                            // Only the body is the LCP candidate; closures at high priority would compete with it.
-                                            fetchPriority={part.slot === "body" ? "high" : "auto"}
+                                            // Only the body is the LCP candidate; omit fetchPriority on closures to use normal browser heuristics.
+                                            fetchPriority={part.slot === "body" ? "high" : undefined}
                                             onError={() => { if (markRegisterOptimizerUnavailable(part.url)) showRaw(part.url); }}
                                             style={{
                                                 position: "absolute", display: "block", maxWidth: "none", opacity: part.opacity,
@@ -359,7 +359,7 @@ export default function PdpStage({
                                         draggable={false}
                                         decoding="async"
                                         loading="eager"
-                                        fetchPriority={part.slot === "body" ? "high" : "auto"}
+                                        fetchPriority={part.slot === "body" ? "high" : undefined}
                                         className={styles.stagePart}
                                         data-slot={part.slot}
                                         style={{ transform: `translate(${part.dxPct}%, ${part.dyPct}%)`, zIndex: part.zIndex, mixBlendMode: part.blendMode, clipPath: bostonDropperCutout(part.url) }}
