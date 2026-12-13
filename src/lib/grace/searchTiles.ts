@@ -91,6 +91,7 @@ function imageRank(row: { heroImageUrl?: string | null; heroImageKind?: GraceTil
  */
 export function preferHeroRepresentative<Row extends { slug?: string | null; graceSku?: string | null; itemName?: string | null; heroImageUrl?: string | null; heroImageKind?: GraceTileImageKind | null }>(
     rows: readonly Row[],
+    options?: { preserveFirstMatch?: boolean },
 ): Row[] {
     const order: string[] = [];
     const byKey = new Map<string, Row>();
@@ -100,7 +101,7 @@ export function preferHeroRepresentative<Row extends { slug?: string | null; gra
         if (!current) {
             order.push(key);
             byKey.set(key, row);
-        } else if (imageRank(row) > imageRank(current)) {
+        } else if (!options?.preserveFirstMatch && imageRank(row) > imageRank(current)) {
             byKey.set(key, row);
         }
     });
@@ -112,6 +113,7 @@ export function buildGraceSearchTiles<Row extends GraceSearchTileSource>(
     rows: readonly Row[],
     sources: GraceTileImageSources<Row>,
     limit = GRACE_SEARCH_TILE_CANDIDATES,
+    options?: { preserveFirstMatch?: boolean },
 ): GraceSearchTile<Row>[] {
-    return preferHeroRepresentative(annotateGraceSearchRows(rows, sources)).slice(0, Math.max(0, limit));
+    return preferHeroRepresentative(annotateGraceSearchRows(rows, sources), options).slice(0, Math.max(0, limit));
 }

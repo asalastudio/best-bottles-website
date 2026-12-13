@@ -511,37 +511,37 @@ function LineItemRow({
                 </LocaleLink>
             </td>
 
-            {/* Capacity */}
-            <td className="py-3 px-4 text-left">
-                <span className="text-xs text-obsidian font-mono">{sku}</span>
+            {/* SKU */}
+            <td className="py-3 px-2 text-left overflow-hidden">
+                <span className="block truncate text-xs text-obsidian font-mono">{sku}</span>
             </td>
 
             {/* Capacity */}
-            <td className="py-3 px-4 text-center">
+            <td className="py-3 px-1.5 text-center">
                 <span className="text-xs text-obsidian">
                     {group.capacity && !/^0+(?:\.0+)?\s*ml\b/i.test(group.capacity.trim()) ? group.capacity : "—"}
                 </span>
             </td>
 
             {/* Color */}
-            <td className="py-3 px-4 text-center">
-                <span className="text-xs text-obsidian">{group.color || "—"}</span>
+            <td className="py-3 px-1.5 text-center overflow-hidden">
+                <span className="block truncate text-xs text-obsidian">{group.color || "—"}</span>
             </td>
 
             {/* Thread */}
-            <td className="py-3 px-4 text-center">
-                <span className="text-xs text-obsidian">{group.neckThreadSize || "—"}</span>
+            <td className="py-3 px-1.5 text-center overflow-hidden">
+                <span className="block truncate text-xs text-obsidian">{group.neckThreadSize || "—"}</span>
             </td>
 
             {/* Variants */}
-            <td className="py-3 px-4 text-center">
+            <td className="py-3 px-1.5 text-center">
                 <span className="inline-flex items-center px-2 py-0.5 text-[10px] uppercase tracking-wider font-bold rounded-full bg-obsidian/10 text-obsidian">
                     {group.variantCount}
                 </span>
             </td>
 
             {/* Price */}
-            <td className="py-3 px-4 text-right">
+            <td className="py-3 px-2 text-right">
                 <div className="flex flex-col items-end">
                     <span className="text-xs text-slate">from</span>
                     <span className="font-semibold text-obsidian">
@@ -551,13 +551,13 @@ function LineItemRow({
             </td>
 
             {/* Actions */}
-            <td className="py-3 px-4">
-                <div className="flex items-center justify-end gap-2">
-                    <div className="flex items-center border border-champagne rounded-lg bg-white">
+            <td className="py-3 px-2">
+                <div className="flex items-center justify-end gap-1.5">
+                    <div className="flex items-center border border-champagne rounded-lg bg-white shrink-0">
                         <button
                             type="button"
                             onClick={decrementQty}
-                            className="min-h-11 min-w-11 flex items-center justify-center hover:bg-travertine transition-colors rounded-l-lg"
+                            className="h-9 w-8 flex items-center justify-center hover:bg-travertine transition-colors rounded-l-lg"
                             aria-label="Decrease quantity"
                         >
                             <Minus className="w-3 h-3 text-slate" />
@@ -566,14 +566,14 @@ function LineItemRow({
                             type="number"
                             value={quantity}
                             onChange={(e) => setQuantity(Math.max(1, Math.min(9999, parseInt(e.target.value) || 1)))}
-                            className="w-10 text-center text-xs font-medium text-obsidian bg-transparent border-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-9 text-center text-xs font-medium text-obsidian bg-transparent border-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             min={1}
                             max={9999}
                         />
                         <button
                             type="button"
                             onClick={incrementQty}
-                            className="min-h-11 min-w-11 flex items-center justify-center hover:bg-travertine transition-colors rounded-r-lg"
+                            className="h-9 w-8 flex items-center justify-center hover:bg-travertine transition-colors rounded-r-lg"
                             aria-label="Increase quantity"
                         >
                             <Plus className="w-3 h-3 text-slate" />
@@ -581,7 +581,7 @@ function LineItemRow({
                     </div>
                     <LocaleLink
                         href={href}
-                        className="px-3 py-1.5 bg-obsidian text-white text-[10px] uppercase font-bold tracking-wider rounded hover:bg-muted-gold transition-colors flex items-center gap-1"
+                        className="shrink-0 px-2.5 py-1.5 bg-obsidian text-white text-[10px] uppercase font-bold tracking-wider rounded hover:bg-muted-gold transition-colors flex items-center gap-1"
                     >
                         <ShoppingCart className="w-3 h-3" />
                         View
@@ -815,28 +815,28 @@ function LineItemTable({
             <table className="w-full table-fixed">
                 <thead>
                     <tr className="border-b-2 border-obsidian">
-                        <th className="w-[26%] py-3 px-2.5 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[24%] py-3 px-2.5 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
                             Product
                         </th>
-                        <th className="w-[15%] py-3 px-2 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[13%] py-3 px-2 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
                             SKU
                         </th>
-                        <th className="w-[8%] py-3 px-1.5 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[7%] py-3 px-1.5 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Capacity
                         </th>
-                        <th className="w-[8%] py-3 px-1.5 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[7%] py-3 px-1.5 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Color
                         </th>
-                        <th className="w-[9%] py-3 px-1.5 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[8%] py-3 px-1.5 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Thread
                         </th>
                         <th className="w-[7%] py-3 px-1.5 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Variants
                         </th>
-                        <th className="w-[11%] py-3 px-2 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[12%] py-3 px-2 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
                             Price
                         </th>
-                        <th className="w-[16%] py-3 px-2 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[22%] py-3 px-2 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
                             Actions
                         </th>
                     </tr>

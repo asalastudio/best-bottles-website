@@ -7,7 +7,7 @@ import { applyRefineFacets, describeRefineFacets } from "@/lib/grace/refineFacet
 import { annotateGraceSearchRows, buildGraceSearchTiles, graceVerifiedProductHref, type GraceTileImageSources } from "@/lib/grace/searchTiles";
 import { getCatalogHero } from "@/lib/products/catalog-heroes.server";
 import { hasCatalogSourceHold, isHiddenCatalogGroup } from "@/lib/products/catalog-listing-visibility";
-import { detectCapFinish } from "@/lib/catalogFilters";
+import { COMPONENT_CATEGORIES, detectCapFinish } from "@/lib/catalogFilters";
 
 /**
  * When a search explicitly names a cap finish (e.g. "matte gold cap"), float
@@ -405,7 +405,9 @@ export async function executeGraceServerTool({
                     const structured: GraceToolResult = {
                         status: "ok",
                         message: notes ? `${notes}\n\n${built}` : built,
-                        products: buildGraceSearchTiles(cards, await graceTileImageSources(convex, cards)),
+                        products: buildGraceSearchTiles(cards, await graceTileImageSources(convex, cards), undefined, {
+                            preserveFirstMatch: Boolean(detectCapFinish(capFinishHint)),
+                        }),
                     };
                     result = structured;
                 }
@@ -475,43 +477,65 @@ export async function executeGraceServerTool({
 
             case "checkCompatibility": {
                 const threadSize = ((parameters.threadSize as string) ?? "").trim();
-                const [fitments, rawComponents] = await Promise.all([
+                const [fitments, threadMatches, sprayerMatches, capMatches, dropperMatches] = await Promise.all([
                     convex.query(api.grace.checkCompatibility, { threadSize }),
                     threadSize
-                        ? convex.query(api.grace.searchCatalog, {
-                              searchTerm: threadSize,
-                              categoryLimit: "Component",
-                          }).catch(() => [])
+                        ? convex.query(api.grace.searchCatalog, { searchTerm: threadSize }).catch(() => [])
+                        : Promise.resolve([]),
+                    threadSize
+                        ? convex.query(api.grace.searchCatalog, { searchTerm: `${threadSize} sprayer` }).catch(() => [])
+                        : Promise.resolve([]),
+                    threadSize
+                        ? convex.query(api.grace.searchCatalog, { searchTerm: `${threadSize} cap` }).catch(() => [])
+                        : Promise.resolve([]),
+                    threadSize
+                        ? convex.query(api.grace.searchCatalog, { searchTerm: `${threadSize} dropper` }).catch(() => [])
                         : Promise.resolve([]),
                 ]);
                 const normalizedThread = threadSize.toLowerCase();
-                const matchingComponents = Array.isArray(rawComponents)
-                    ? rawComponents
-                          .filter((row) => isCustomerVisibleRow(row))
-                          .filter((row) => {
-                              const neck = typeof row.neckThreadSize === "string" ? row.neckThreadSize.trim().toLowerCase() : "";
-                              return !normalizedThread || neck === normalizedThread || neck.includes(normalizedThread);
-                          })
-                          .slice(0, 25)
-                          .map((p) => ({
-                              graceSku: p.graceSku,
-                              websiteSku: p.websiteSku,
-                              itemName: p.itemName,
-                              family: p.family,
-                              applicator: p.applicator,
-                              capColor: p.capColor,
-                              neckThreadSize: p.neckThreadSize,
-                              slug: p.slug,
-                              webPrice1pc: p.webPrice1pc,
-                              stockStatus: p.stockStatus,
-                              checkoutEligible: isCheckoutEligible(p),
-                          }))
-                    : [];
+                const seenSkus = new Set<string>();
+                const combinedRows = [
+                    ...(Array.isArray(sprayerMatches) ? sprayerMatches : []),
+                    ...(Array.isArray(capMatches) ? capMatches : []),
+                    ...(Array.isArray(dropperMatches) ? dropperMatches : []),
+                    ...(Array.isArray(threadMatches) ? threadMatches : []),
+                ].filter((row) => {
+                    if (!isCustomerVisibleRow(row)) return false;
+                    const key = row.websiteSku || row.graceSku || "";
+                    if (!key || seenSkus.has(key)) return false;
+                    seenSkus.add(key);
+                    const neck = typeof row.neckThreadSize === "string" ? row.neckThreadSize.trim().toLowerCase() : "";
+                    return !normalizedThread || neck === normalizedThread || neck.includes(normalizedThread);
+                });
+                const toCompatSummary = (p: (typeof combinedRows)[number]) => ({
+                    graceSku: p.graceSku,
+                    websiteSku: p.websiteSku,
+                    itemName: p.itemName,
+                    category: p.category,
+                    family: p.family,
+                    applicator: p.applicator,
+                    capColor: p.capColor,
+                    neckThreadSize: p.neckThreadSize,
+                    slug: p.slug,
+                    webPrice1pc: p.webPrice1pc,
+                    stockStatus: p.stockStatus,
+                    checkoutEligible: isCheckoutEligible(p),
+                });
+                const matchingComponents = combinedRows
+                    .filter((row) => typeof row.category === "string" && COMPONENT_CATEGORIES.has(row.category))
+                    .slice(0, 25)
+                    .map(toCompatSummary);
+                const matchingBottles = combinedRows
+                    .filter((row) => typeof row.category !== "string" || !COMPONENT_CATEGORIES.has(row.category))
+                    .slice(0, 15)
+                    .map(toCompatSummary);
                 result = {
                     threadSize,
                     bottleFitments: fitments,
                     matchingComponents,
                     matchingComponentsCount: matchingComponents.length,
+                    matchingBottles,
+                    matchingBottlesCount: matchingBottles.length,
                 };
                 break;
             }

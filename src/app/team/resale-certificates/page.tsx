@@ -2,9 +2,10 @@ import { customerDeclaredExpirationLabel } from "@/lib/portal/certificateExpirat
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PortalTag } from "@/components/portal/ui";
 import { listAllCertificatesForStaff } from "@/lib/portal/certificates";
-import { isStaffAccessError } from "@/lib/portal/staff";
+import { isStaffAccessError, isStaffSignInRequiredError } from "@/lib/portal/staff";
 import { permitVerificationLinks } from "@/lib/portal/permitVerification";
 import CertificateReviewActions from "@/components/portal/CertificateReviewActions";
 import CertificateStatusRefresh from "@/components/portal/CertificateStatusRefresh";
@@ -79,6 +80,7 @@ export default async function CertificateReviewQueue({ searchParams }: { searchP
     try {
         data = await listAllCertificatesForStaff();
     } catch (err) {
+        if (isStaffSignInRequiredError(err)) redirect("/sign-in?redirect_url=/team/resale-certificates");
         if (isStaffAccessError(err)) return <AccessDenied />;
         throw err;
     }

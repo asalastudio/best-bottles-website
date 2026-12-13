@@ -15,17 +15,28 @@ export async function requireStaffViewer() {
     if (!CLERK_ENABLED) throw new Error("Portal auth is disabled.");
 
     const user = await currentUser();
+    if (!user) {
+        throw new Error("staff_access_required:sign_in_required");
+    }
+
     const emailAddresses = getUserEmailAddresses(user);
 
-    if (!user || !hasTeamHubAccess(user.publicMetadata, { emailAddresses })) {
+    if (!hasTeamHubAccess(user.publicMetadata, { emailAddresses })) {
         throw new Error("staff_access_required");
     }
 
     return { clerkUserId: user.id, emailAddresses };
 }
 
+/** True when the viewer is signed out and should be sent to /sign-in. */
+export function isStaffSignInRequiredError(err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return message.includes("sign_in_required");
+}
+
 /** True when a thrown error is this gate refusing, rather than a real failure. */
 export function isStaffAccessError(err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    return message.includes("staff_access_required") || message.includes("Portal auth is disabled");
+    return message.includes("staff_access_required")
+        || message.includes("Portal auth is disabled");
 }
