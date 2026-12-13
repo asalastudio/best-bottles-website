@@ -18,7 +18,7 @@ import { resolveCatalogCardVisual } from "@/lib/products/catalog-card-visual";
 import type { ProductCardVariantPreview } from "@/lib/products/product-card-variant-previews";
 import { getReconciledLocalSkuImage, isReconciliationSku, isReconciledLocalSkuAssetUrl } from "@/lib/products/reconciled-sku-images";
 import { isAssembledOneMlVialImage, isOneMlVialGroup, isOneMlVialStill, oneMlVialApplicator } from "@/lib/products/one-ml-vial-applicators";
-import { getBlueHalfDramVialImage, isBlueHalfDramVialImage } from "@/lib/products/pdp-sku-image-fallback";
+import { getBlueHalfDramVialImage, getPdpSkuFallbackImage, isBlueHalfDramVialImage } from "@/lib/products/pdp-sku-image-fallback";
 import { componentPortrait } from "@/lib/products/component-portrait";
 import ComponentPortraitFrame from "@/components/products/ComponentPortraitFrame";
 
@@ -69,10 +69,12 @@ export default function CatalogCardPreview({ title, catalogHero, imageUrl, heroH
     const assembly = (variant: ProductCardVariantPreview) => {
         const plate = assemblyPlates?.plates[skuOf(variant) ?? ""];
         const vialImage = oneMlVialApplicator(skuOf(variant))?.image;
-        return (vialImage ? [vialImage] : [getBlueHalfDramVialImage(skuOf(variant)), plate?.thumb, getReconciledLocalSkuImage(skuOf(variant)), variant.imageUrl]).find((url) => url && !failed.has(url));
+        return (vialImage ? [vialImage] : [getBlueHalfDramVialImage(skuOf(variant)), plate?.thumb, getReconciledLocalSkuImage(skuOf(variant)), getPdpSkuFallbackImage(skuOf(variant)), variant.imageUrl]).find((url) => url && !failed.has(url));
     };
     const primaryPlate = variants[0] ? assemblyPlates?.plates[skuOf(variants[0]) ?? ""] : null;
-    const primaryLocal = !isOneMlVialGroup(slug) && !catalogHero && !primaryPlate?.thumb ? getReconciledLocalSkuImage(skuOf(variants[0])) : null;
+    const primaryLocal = !isOneMlVialGroup(slug) && !catalogHero && !primaryPlate?.thumb
+        ? (getReconciledLocalSkuImage(skuOf(variants[0])) ?? getPdpSkuFallbackImage(skuOf(variants[0])))
+        : null;
     const visual = resolveCatalogCardVisual({
         heroImageUrl: primaryLocal && !failed.has(primaryLocal) ? primaryLocal : imageUrl && !failed.has(imageUrl) ? imageUrl : null,
         heroHoverImageUrl: heroHoverImageUrl && !failed.has(heroHoverImageUrl) ? heroHoverImageUrl : null,

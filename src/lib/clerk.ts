@@ -1,8 +1,9 @@
 const CLERK_FLAG = process.env.NEXT_PUBLIC_CLERK_ENABLED === "true";
 const CLERK_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() ?? "";
 const IS_CLERK_DEV_KEY = CLERK_PUBLISHABLE_KEY.startsWith("pk_test_");
+const IS_VERCEL_PRODUCTION = process.env.NEXT_PUBLIC_VERCEL_ENV === "production";
 const IS_PRODUCTION_BUILD =
-    process.env.NODE_ENV === "production" || process.env.NEXT_PUBLIC_VERCEL_ENV === "production";
+    IS_VERCEL_PRODUCTION || (process.env.NEXT_PUBLIC_VERCEL_ENV == null && process.env.NODE_ENV === "production");
 
 /**
  * Clerk stays off on public storefront builds until a production publishable key

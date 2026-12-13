@@ -408,6 +408,30 @@ export function getCustomerFacingProductName(args: CustomerFacingNameArgs): Cust
             sourceReason: "1 ml plug vial identity",
         };
     }
+    if (!custom && (args.group?.slug === "gift-box-0ml-clear" || args.variant?.graceSku === "PKG-BOX-WHT-WINDOW-SM")) {
+        const displayName = "Plain White Folding Carton Box with Window";
+        return {
+            displayName,
+            shortName: displayName,
+            variantLabel: "White",
+            seoName: displayName,
+            altText: displayName,
+            confidence: "high",
+            sourceReason: "packaging gift box identity",
+        };
+    }
+    if (!custom && (args.group?.slug === "unknown-0ml-clear" || args.variant?.graceSku === "PKG-BOX-BRN-4X4X4")) {
+        const displayName = "Corrugated Shipping Box 4 × 4 × 4";
+        return {
+            displayName,
+            shortName: displayName,
+            variantLabel: "Brown Kraft",
+            seoName: displayName,
+            altText: displayName,
+            confidence: "high",
+            sourceReason: "packaging corrugated box identity",
+        };
+    }
     if (!custom && isComponent(args)) return componentName(args);
     const baseName = custom ?? composeBaseName(args.group, args.variant);
     if (!baseName) return buildFallback(args);

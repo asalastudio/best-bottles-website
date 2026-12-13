@@ -299,7 +299,11 @@ function ProductGroupCard({
     const soldRow = variantSources?.find((row) => purchaseVariant && (row.graceSku === purchaseVariant.graceSku || (row.websiteSku && row.websiteSku === purchaseVariant.websiteSku)));
     const neckLabel = group.neckThreadSize && /^[\w\s./-]{1,14}$/.test(group.neckThreadSize) ? group.neckThreadSize : null;
     const cardSpecs = [
-        group.capacityMl != null ? `${group.capacityMl} ml` : group.capacity?.replace(/\s*\([^)]*\)/g, ""),
+        group.capacityMl != null && group.capacityMl > 0
+            ? `${group.capacityMl} ml`
+            : group.capacity && !/^0\s*ml\b/i.test(group.capacity.trim())
+                ? group.capacity.replace(/\s*\([^)]*\)/g, "")
+                : null,
         neckLabel,
         rectangleApplicatorGlass(purchaseVariant?.websiteSku) ?? displayHero?.bottleColor ?? group.color,
         catalogFitmentLabel(soldRow?.applicator ?? purchaseVariant?.applicator, soldRow?.ballMaterial),
@@ -624,7 +628,11 @@ function LineItemMobileCard({
     const incrementQty = () => setQuantity((q) => Math.min(q + 1, 9999));
     const decrementQty = () => setQuantity((q) => Math.max(q - 1, 1));
     const cardSpecs = [
-        group.capacityMl != null ? `${group.capacityMl} ml` : group.capacity?.replace(/\s*\([^)]*\)/g, ""),
+        group.capacityMl != null && group.capacityMl > 0
+            ? `${group.capacityMl} ml`
+            : group.capacity && !/^0\s*ml\b/i.test(group.capacity.trim())
+                ? group.capacity.replace(/\s*\([^)]*\)/g, "")
+                : null,
         group.neckThreadSize,
         group.color,
     ].filter(Boolean).join(" · ");
