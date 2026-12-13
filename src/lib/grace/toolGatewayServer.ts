@@ -436,9 +436,45 @@ export async function executeGraceServerTool({
             }
 
             case "checkCompatibility": {
-                result = await convex.query(api.grace.checkCompatibility, {
-                    threadSize: (parameters.threadSize as string) ?? "",
-                });
+                const threadSize = ((parameters.threadSize as string) ?? "").trim();
+                const [fitments, rawComponents] = await Promise.all([
+                    convex.query(api.grace.checkCompatibility, { threadSize }),
+                    threadSize
+                        ? convex.query(api.grace.searchCatalog, {
+                              searchTerm: threadSize,
+                              categoryLimit: "Component",
+                          }).catch(() => [])
+                        : Promise.resolve([]),
+                ]);
+                const normalizedThread = threadSize.toLowerCase();
+                const matchingComponents = Array.isArray(rawComponents)
+                    ? rawComponents
+                          .filter((row) => isCustomerVisibleRow(row))
+                          .filter((row) => {
+                              const neck = typeof row.neckThreadSize === "string" ? row.neckThreadSize.trim().toLowerCase() : "";
+                              return !normalizedThread || neck === normalizedThread || neck.includes(normalizedThread);
+                          })
+                          .slice(0, 25)
+                          .map((p) => ({
+                              graceSku: p.graceSku,
+                              websiteSku: p.websiteSku,
+                              itemName: p.itemName,
+                              family: p.family,
+                              applicator: p.applicator,
+                              capColor: p.capColor,
+                              neckThreadSize: p.neckThreadSize,
+                              slug: p.slug,
+                              webPrice1pc: p.webPrice1pc,
+                              stockStatus: p.stockStatus,
+                              checkoutEligible: isCheckoutEligible(p),
+                          }))
+                    : [];
+                result = {
+                    threadSize,
+                    bottleFitments: fitments,
+                    matchingComponents,
+                    matchingComponentsCount: matchingComponents.length,
+                };
                 break;
             }
 
