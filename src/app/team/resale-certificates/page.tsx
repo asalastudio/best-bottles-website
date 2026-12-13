@@ -2,6 +2,7 @@ import { customerDeclaredExpirationLabel } from "@/lib/portal/certificateExpirat
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
 import { PortalTag } from "@/components/portal/ui";
 import { listAllCertificatesForStaff } from "@/lib/portal/certificates";
 import { isStaffAccessError } from "@/lib/portal/staff";
@@ -75,6 +76,11 @@ function StatusTag({ row }: { row: { status: string; lapsed: boolean; awaitingSh
 }
 
 export default async function CertificateReviewQueue({ searchParams }: { searchParams?: Promise<{ org?: string }> }) {
+    const { userId, redirectToSignIn } = await auth();
+    if (!userId) {
+        return redirectToSignIn({ returnBackUrl: "/team/resale-certificates" });
+    }
+
     let data;
     try {
         data = await listAllCertificatesForStaff();
