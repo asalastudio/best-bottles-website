@@ -15,7 +15,7 @@ describe("responsive shell contract", () => {
         // nav on its own row with spacing that opens up at 1536px, compact search field until then.
         expect(navbar).toContain("xl:grid xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:h-[60px]");
         expect(navbar).toContain("gap-x-8 2xl:gap-x-12");
-        expect(navbar).toContain("xl:w-[170px] 2xl:w-[270px]");
+        expect(navbar).toContain("xl:w-[215px] 2xl:w-[270px]");
     });
 
     it("uses the typographic wordmark in the mobile menu instead of a missing image asset", () => {

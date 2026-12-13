@@ -811,31 +811,31 @@ function LineItemTable({
 }) {
     return (
         <div className="w-full overflow-x-auto">
-            <table className="w-full min-w-[980px]">
+            <table className="w-full table-auto">
                 <thead>
                     <tr className="border-b-2 border-obsidian">
-                        <th className="py-3 px-4 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="py-3 px-2.5 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
                             Product
                         </th>
-                        <th className="py-3 px-4 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="py-3 px-2.5 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
                             SKU
                         </th>
-                        <th className="py-3 px-4 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="py-3 px-2 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Capacity
                         </th>
-                        <th className="py-3 px-4 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="py-3 px-2 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Color
                         </th>
-                        <th className="py-3 px-4 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="py-3 px-2 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Thread
                         </th>
-                        <th className="py-3 px-4 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="py-3 px-2 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Variants
                         </th>
-                        <th className="py-3 px-4 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="py-3 px-2.5 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
                             Price
                         </th>
-                        <th className="py-3 px-4 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="py-3 px-2.5 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
                             Actions
                         </th>
                     </tr>
