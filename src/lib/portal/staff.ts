@@ -16,7 +16,7 @@ export async function requireStaffViewer() {
 
     const user = await currentUser();
     if (!user) {
-        throw new Error("staff_sign_in_required");
+        throw new Error("staff_access_required:sign_in_required");
     }
 
     const emailAddresses = getUserEmailAddresses(user);
@@ -31,13 +31,12 @@ export async function requireStaffViewer() {
 /** True when the viewer is signed out and should be sent to /sign-in. */
 export function isStaffSignInRequiredError(err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
-    return message.includes("staff_sign_in_required");
+    return message.includes("sign_in_required");
 }
 
 /** True when a thrown error is this gate refusing, rather than a real failure. */
 export function isStaffAccessError(err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     return message.includes("staff_access_required")
-        || message.includes("staff_sign_in_required")
         || message.includes("Portal auth is disabled");
 }
