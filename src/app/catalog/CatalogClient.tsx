@@ -368,12 +368,10 @@ function CatalogSortMenu({
     value,
     options,
     onChange,
-    label,
 }: {
     value: SortValue;
     options: Array<{ value: SortValue; label: string }>;
     onChange: (next: SortValue) => void;
-    label: string;
 }) {
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
@@ -402,7 +400,7 @@ function CatalogSortMenu({
             <button
                 id="catalog-sort"
                 type="button"
-                aria-label={label}
+                aria-label="Sort catalog results"
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 onClick={() => setOpen((prev) => !prev)}
@@ -414,7 +412,7 @@ function CatalogSortMenu({
             {open && (
                 <ul
                     role="listbox"
-                    aria-label={label}
+                    aria-label="Sort catalog results"
                     className="absolute right-0 z-40 mt-1.5 w-full min-w-[220px] rounded-md border border-[#d9cdb9] bg-white py-1.5 shadow-[0_10px_28px_rgba(28,28,30,0.12)]"
                 >
                     {options.map((opt) => {
@@ -1731,7 +1729,6 @@ export default function CatalogClient({
                             label: sortLabel(opt.value),
                         }))}
                         onChange={handleSortChange}
-                        label="Sort catalog results"
                     />
                     <ViewToggle value={viewMode} onChange={handleViewChange} labels={{ visual: t("viewVisual"), line: t("viewLineItems") }} />
                 </div>
