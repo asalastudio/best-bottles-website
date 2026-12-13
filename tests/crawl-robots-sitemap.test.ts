@@ -93,11 +93,13 @@ describe("robots.txt", () => {
         }
     });
 
-    it("disallows all crawling on .vercel.app preview origins so staging is never indexed", () => {
+    it("allows public crawling on .vercel.app preview origins (relying on X-Robots-Tag noindex) while blocking private paths and omitting sitemaps", () => {
         const preCutover = serializeRobotsTxt(buildRobots("https://best-bottles-website.vercel.app/"));
         expect(preCutover).toContain("Host: https://best-bottles-website.vercel.app\n");
-        expect(preCutover).toContain("Disallow: /\n");
-        expect(preCutover).not.toContain("Allow: /");
+        expect(preCutover).toContain("Allow: /\n");
+        expect(preCutover).not.toContain("Disallow: /\n");
+        expect(isAllowed(preCutover, "*", "/")).toBe(true);
+        expect(isAllowed(preCutover, "*", "/portal")).toBe(false);
         expect(preCutover).not.toContain("Sitemap:");
         expect(preCutover).not.toContain("bestbottles.com");
     });
