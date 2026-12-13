@@ -62,8 +62,10 @@ export function isPreviewOrStagingOrigin(siteUrl: string): boolean {
 /**
  * robots.txt for `siteUrl`, the same origin the pages' canonical links use
  * (`SITE_URL` in src/lib/seo.ts), so robots, sitemaps and canonicals can never
- * disagree about the host. Pre-launch `.vercel.app` origins disallow all
- * crawling so preview deployments are never accidentally indexed.
+ * disagree about the host. Pre-launch `.vercel.app` origins allow public page
+ * crawling (so brand scanners and search engines can read the `X-Robots-Tag:
+ * noindex, nofollow` header) while still blocking private paths and omitting
+ * sitemaps so preview deployments are never indexed.
  */
 export function buildRobots(siteUrl: string): MetadataRoute.Robots {
     const origin = siteUrl.replace(/\/+$/, "");
@@ -72,7 +74,8 @@ export function buildRobots(siteUrl: string): MetadataRoute.Robots {
             rules: [
                 {
                     userAgent: ["*", ...NAMED_CRAWLERS],
-                    disallow: "/",
+                    allow: "/",
+                    disallow: [...PRIVATE_PATH_PREFIXES],
                 },
             ],
             host: origin,
