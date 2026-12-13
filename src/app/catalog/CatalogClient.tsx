@@ -301,7 +301,7 @@ function ProductGroupCard({
     const cardSpecs = [
         group.capacityMl != null && group.capacityMl > 0
             ? `${group.capacityMl} ml`
-            : group.capacity && !/^0\s*ml\b/i.test(group.capacity.trim())
+            : group.capacity && !/^0+(?:\.0+)?\s*ml\b/i.test(group.capacity.trim())
                 ? group.capacity.replace(/\s*\([^)]*\)/g, "")
                 : null,
         neckLabel,
@@ -519,7 +519,7 @@ function LineItemRow({
             {/* Capacity */}
             <td className="py-3 px-4 text-center">
                 <span className="text-xs text-obsidian">
-                    {group.capacity && !/^0\s*ml\b/i.test(group.capacity.trim()) ? group.capacity : "—"}
+                    {group.capacity && !/^0+(?:\.0+)?\s*ml\b/i.test(group.capacity.trim()) ? group.capacity : "—"}
                 </span>
             </td>
 
@@ -631,7 +631,7 @@ function LineItemMobileCard({
     const cardSpecs = [
         group.capacityMl != null && group.capacityMl > 0
             ? `${group.capacityMl} ml`
-            : group.capacity && !/^0\s*ml\b/i.test(group.capacity.trim())
+            : group.capacity && !/^0+(?:\.0+)?\s*ml\b/i.test(group.capacity.trim())
                 ? group.capacity.replace(/\s*\([^)]*\)/g, "")
                 : null,
         group.neckThreadSize,
@@ -733,7 +733,7 @@ function LineItemMobileCard({
                                 <div className="bg-bone rounded px-2 py-1.5">
                                     <p className="text-[9px] text-slate uppercase tracking-wider mb-0.5">Capacity</p>
                                     <p className="text-xs text-obsidian font-medium">
-                                        {group.capacity && !/^0\s*ml\b/i.test(group.capacity.trim()) ? group.capacity : "—"}
+                                        {group.capacity && !/^0+(?:\.0+)?\s*ml\b/i.test(group.capacity.trim()) ? group.capacity : "—"}
                                     </p>
                                 </div>
                                 <div className="bg-bone rounded px-2 py-1.5">
@@ -811,32 +811,32 @@ function LineItemTable({
     primarySkuMetaMap?: Map<string, CatalogGroupPrimarySku>;
 }) {
     return (
-        <div className="w-full overflow-x-auto">
-            <table className="w-full table-auto">
+        <div className="w-full max-w-full overflow-x-auto">
+            <table className="w-full table-fixed">
                 <thead>
                     <tr className="border-b-2 border-obsidian">
-                        <th className="py-3 px-2.5 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[26%] py-3 px-2.5 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
                             Product
                         </th>
-                        <th className="py-3 px-2.5 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[15%] py-3 px-2 text-left text-[10px] uppercase tracking-wider font-bold text-slate">
                             SKU
                         </th>
-                        <th className="py-3 px-2 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[8%] py-3 px-1.5 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Capacity
                         </th>
-                        <th className="py-3 px-2 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[8%] py-3 px-1.5 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Color
                         </th>
-                        <th className="py-3 px-2 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[9%] py-3 px-1.5 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Thread
                         </th>
-                        <th className="py-3 px-2 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[7%] py-3 px-1.5 text-center text-[10px] uppercase tracking-wider font-bold text-slate">
                             Variants
                         </th>
-                        <th className="py-3 px-2.5 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[11%] py-3 px-2 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
                             Price
                         </th>
-                        <th className="py-3 px-2.5 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
+                        <th className="w-[16%] py-3 px-2 text-right text-[10px] uppercase tracking-wider font-bold text-slate">
                             Actions
                         </th>
                     </tr>

@@ -77,7 +77,7 @@ export default function CatalogCardPreview({ title, catalogHero, imageUrl, heroH
     };
     const primaryPlate = defaultVariant ? assemblyPlates?.plates[skuOf(defaultVariant) ?? ""] : null;
     const primaryLocal = !isOneMlVialGroup(slug) && !catalogHero && !primaryPlate?.thumb
-        ? (getReconciledLocalSkuImage(skuOf(defaultVariant)) ?? getPdpSkuFallbackImage(skuOf(defaultVariant)))
+        ? (getReconciledLocalSkuImage(skuOf(defaultVariant)) ?? getPdpSkuFallbackImage(skuOf(defaultVariant)) ?? getPdpSkuFallbackImage(slug))
         : null;
     const visual = resolveCatalogCardVisual({
         heroImageUrl: primaryLocal && !failed.has(primaryLocal) ? primaryLocal : imageUrl && !failed.has(imageUrl) ? imageUrl : null,
