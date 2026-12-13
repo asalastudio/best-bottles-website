@@ -327,6 +327,7 @@ function ProductGroupCard({
                 family={group.family}
                 slug={group.slug}
                 selected={pickedCap}
+                defaultSku={defaultSku}
                 imageLoading={catalogCardImageLoading(index)}
             />
             <div className="flex flex-1 flex-col gap-2.5 px-[18px] pb-[18px] pt-3.5">

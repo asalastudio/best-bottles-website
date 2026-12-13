@@ -46,6 +46,8 @@ type Props = {
     selectedHero?: CatalogHero | null;
     /** Set for first-row cards so the likely LCP image is not lazy. */
     imageLoading?: CatalogCardImageLoading;
+    /** Exact SKU pictured/selected by default before the buyer picks another dot. */
+    defaultSku?: string | null;
     /** next/image `sizes` for the card's grid; defaults to the main catalog grid. */
     sizes?: string;
 };
@@ -57,12 +59,14 @@ function skuOf(variant: ProductCardVariantPreview | null | undefined): string | 
     return variant?.websiteSku ?? variant?.graceSku ?? null;
 }
 
-export default function CatalogCardPreview({ title, catalogHero, imageUrl, heroHoverImageUrl, href, variants, family, slug, selected = null, selectedHero = null, imageLoading, sizes = CATALOG_CARD_IMAGE_SIZES }: Props) {
+export default function CatalogCardPreview({ title, catalogHero, imageUrl, heroHoverImageUrl, href, variants, family, slug, selected = null, selectedHero = null, defaultSku = null, imageLoading, sizes = CATALOG_CARD_IMAGE_SIZES }: Props) {
     const [heroHovered, setHeroHovered] = useState(false);
     const [failed, setFailed] = useState<Set<string>>(() => new Set());
-    const singleTola = isTolaApplicator(skuOf(selected) ?? catalogHero?.websiteSku ?? skuOf(variants[0]));
-    const masterSku = cylinderMasterSku(skuOf(selected) ?? catalogHero?.websiteSku ?? skuOf(variants[0]));
-    const skus = [...new Set([catalogHero ? null : skuOf(variants[0]), skuOf(selected)].filter((sku): sku is string => Boolean(sku)))];
+    const defaultVariant = (defaultSku ? variants.find((variant) => variant.websiteSku === defaultSku || variant.graceSku === defaultSku) : null) ?? variants[0] ?? null;
+    const initialSku = catalogHero?.websiteSku ?? defaultSku ?? skuOf(defaultVariant);
+    const singleTola = isTolaApplicator(skuOf(selected) ?? initialSku);
+    const masterSku = cylinderMasterSku(skuOf(selected) ?? initialSku);
+    const skus = [...new Set([catalogHero ? null : (defaultSku ?? skuOf(defaultVariant)), skuOf(selected)].filter((sku): sku is string => Boolean(sku)))];
     // The approved hero already supplies the default image. Fetch a plate only
     // for a selected finish, or for a card that needs its primary fallback.
     const assemblyPlates = useQuery(api.productPlates.forSkus, !masterSku && !singleTola && skus.length ? { skus } : "skip");
@@ -71,15 +75,15 @@ export default function CatalogCardPreview({ title, catalogHero, imageUrl, heroH
         const vialImage = oneMlVialApplicator(skuOf(variant))?.image;
         return (vialImage ? [vialImage] : [getBlueHalfDramVialImage(skuOf(variant)), plate?.thumb, getReconciledLocalSkuImage(skuOf(variant)), getPdpSkuFallbackImage(skuOf(variant)), variant.imageUrl]).find((url) => url && !failed.has(url));
     };
-    const primaryPlate = variants[0] ? assemblyPlates?.plates[skuOf(variants[0]) ?? ""] : null;
+    const primaryPlate = defaultVariant ? assemblyPlates?.plates[skuOf(defaultVariant) ?? ""] : null;
     const primaryLocal = !isOneMlVialGroup(slug) && !catalogHero && !primaryPlate?.thumb
-        ? (getReconciledLocalSkuImage(skuOf(variants[0])) ?? getPdpSkuFallbackImage(skuOf(variants[0])))
+        ? (getReconciledLocalSkuImage(skuOf(defaultVariant)) ?? getPdpSkuFallbackImage(skuOf(defaultVariant)))
         : null;
     const visual = resolveCatalogCardVisual({
         heroImageUrl: primaryLocal && !failed.has(primaryLocal) ? primaryLocal : imageUrl && !failed.has(imageUrl) ? imageUrl : null,
         heroHoverImageUrl: heroHoverImageUrl && !failed.has(heroHoverImageUrl) ? heroHoverImageUrl : null,
         heroHovered,
-        fallbackImageUrl: variants[0] ? assembly(variants[0]) : null,
+        fallbackImageUrl: defaultVariant ? assembly(defaultVariant) : null,
     });
     const selectedPlate = selected ? assemblyPlates?.plates[skuOf(selected) ?? ""] : undefined;
     const capOnly = catalogCapOnlySwap(catalogHero, skuOf(selected));

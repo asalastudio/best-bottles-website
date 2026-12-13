@@ -7,6 +7,39 @@ import { applyRefineFacets, describeRefineFacets } from "@/lib/grace/refineFacet
 import { annotateGraceSearchRows, buildGraceSearchTiles, graceVerifiedProductHref, type GraceTileImageSources } from "@/lib/grace/searchTiles";
 import { getCatalogHero } from "@/lib/products/catalog-heroes.server";
 import { hasCatalogSourceHold, isHiddenCatalogGroup } from "@/lib/products/catalog-listing-visibility";
+import { detectCapFinish } from "@/lib/catalogFilters";
+
+/**
+ * When a search explicitly names a cap finish (e.g. "matte gold cap"), float
+ * rows whose capColor/itemName match that exact finish ahead of unrelated
+ * finishes (like "Black with Dots"), preserving relative order within each tier.
+ */
+export function prioritizeCapFinishMatches<Row extends { capColor?: string | null; itemName?: string | null }>(
+    rows: readonly Row[],
+    requestedText: string | null | undefined,
+): Row[] {
+    if (!requestedText || rows.length <= 1) return [...rows];
+    const requested = detectCapFinish(requestedText);
+    if (!requested) return [...rows];
+    const target = requested.toLowerCase();
+    const baseColorMatch = target.match(/\b(gold|silver|black|white|copper|pink|red|blue|green|purple|rose|lavender|turquoise|ivory|clear)\b/);
+    const baseColor = baseColorMatch?.[1] ?? null;
+
+    const exact: Row[] = [];
+    const sameColor: Row[] = [];
+    const rest: Row[] = [];
+    for (const row of rows) {
+        const rowCap = (detectCapFinish(row.capColor ?? "") ?? detectCapFinish(row.itemName ?? ""))?.toLowerCase() ?? null;
+        if (rowCap === target) {
+            exact.push(row);
+        } else if (baseColor && ((row.capColor ?? "").toLowerCase().includes(baseColor) || (rowCap ?? "").includes(baseColor))) {
+            sameColor.push(row);
+        } else {
+            rest.push(row);
+        }
+    }
+    return [...exact, ...sameColor, ...rest];
+}
 
 type GraceTileRow = { slug?: string | null; websiteSku?: string | null; graceSku?: string | null };
 
@@ -282,7 +315,12 @@ export async function executeGraceServerTool({
                         broadenNote = `Jev's reading of the request (${describeJevDecisions(jevEnrichment.decisions)}) matched nothing in the catalogue, so these rows answer the request exactly as the customer wrote it. Do not apply that reading again; describe what these rows show.`;
                     }
                 }
-                const { data, visible, facets, rows } = search;
+                const { data, visible, facets, rows: rawRows } = search;
+                const capFinishHint = [
+                    effectiveParams.searchTerm,
+                    typeof parameters.customerRequest === "string" ? parameters.customerRequest : "",
+                ].filter(Boolean).join(" ");
+                const rows = prioritizeCapFinishMatches(rawRows, capFinishHint);
                 const refineNote = facets?.active && Array.isArray(visible) && visible.length > 0
                     ? (facets.rows.length === 0
                         ? `ACTIVE REFINE STATE (${describeRefineFacets(facets.active)}) matches none of these ${visible.length} verified rows; they sit outside the customer's current filters. Say that plainly, offer to broaden that dimension, and do not present them as filtered results.`
