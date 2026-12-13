@@ -24,6 +24,7 @@ import { catalogCapExactPhoto, catalogCapHeadPhoto, catalogCapPhoto, catalogCapP
 import { getMaterialSwatchStyle } from "@/lib/products/material-swatches";
 import type { ProductCardVariantPreview } from "@/lib/products/product-card-variant-previews";
 import { oneMlVialApplicator } from "@/lib/products/one-ml-vial-applicators";
+import { getPdpSkuFallbackImage } from "@/lib/products/pdp-sku-image-fallback";
 
 /** Height of a cap swatch's picture, px. Caps of every kind share a baseline. */
 export const CAP_SWATCH_HEIGHT = 30;
@@ -41,8 +42,10 @@ export function useCatalogCapPhotos(input: {
     capKind: CatalogCapKind | null;
     neck: string | null;
     variants: ProductCardVariantPreview[];
+    /** For standalone components, packaging, gift bags/boxes, and tools: fall back to the variant's own photo instead of a color chip. */
+    allowVariantImageFallback?: boolean;
 }): (variant: ProductCardVariantPreview) => string | undefined {
-    const { capKind, neck, variants } = input;
+    const { capKind, neck, variants, allowVariantImageFallback = false } = input;
     const canHaveCaps = Boolean(capKind && neck && variants.length > 0);
     // Exact reviewed photos and a sprayer's or pump's exposed-head photo take precedence over the live
     // index. If every finish already has one, the index cannot change what the card displays.
@@ -56,7 +59,17 @@ export function useCatalogCapPhotos(input: {
     const platesLoaded = !needsIndex || (capPlates !== undefined
         && (capPlates.page.length > 0 || !(capKind === "plain" || capKind === "pump") || fallbackCaps !== undefined));
     // A card whose closure has no plate family (reducer caps) still shows its reviewed or component photo.
-    return (variant) => (capKind ? catalogCapPhoto(variant, rows, capKind, undefined, { platesLoaded }) : catalogCapPhotoWithoutKind(variant));
+    return (variant) => {
+        const resolved = capKind
+            ? catalogCapPhoto(variant, rows, capKind, undefined, { platesLoaded })
+            : catalogCapPhotoWithoutKind(variant);
+        if (resolved) return resolved;
+        if (!allowVariantImageFallback) return undefined;
+        const skuFallback = getPdpSkuFallbackImage(variant.websiteSku ?? variant.graceSku);
+        if (skuFallback) return skuFallback;
+        const raw = variant.imageUrl?.trim();
+        return raw && (raw.startsWith("/") || raw.startsWith("https://")) ? raw : undefined;
+    };
 }
 
 /** A swatch's fill when it is drawn as a colour chip: the finish's material colour. */

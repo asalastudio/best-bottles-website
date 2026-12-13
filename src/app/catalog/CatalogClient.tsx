@@ -11,7 +11,7 @@ import Image from "next/image";
 import LocaleLink from "@/components/LocaleLink";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
-    MagnifyingGlass as Search, X, Package, CaretDown as ChevronDown, CaretUp as ChevronUp,
+    MagnifyingGlass as Search, X, Package, CaretDown as ChevronDown, CaretUp as ChevronUp, Check,
     SlidersHorizontal, ArrowsDownUp as ArrowUpDown, SquaresFour as LayoutGrid, List, Plus, Minus, ShoppingCart, ChatCircle as MessageCircle, Sparkles,
 } from "@/components/icons";
 import { motion, AnimatePresence } from "framer-motion";
@@ -291,8 +291,9 @@ function ProductGroupCard({
     // calibrated cap swap (see CatalogCardPreview).
     const pickedHero = pickedCap?.websiteSku ? getCatalogHero(group.slug, [pickedCap], pickedCap.websiteSku) : null;
     const purchaseVariant = pickedCap ? capPurchases[pickedCap.id] : defaultPurchase;
-    const capKind = COMPONENT_CATEGORIES.has(group.category) ? null : catalogCapKind(group.applicatorTypes ?? [], previews);
-    const capPhoto = useCatalogCapPhotos({ capKind, neck: group.neckThreadSize, variants: previews });
+    const isComponentCategory = COMPONENT_CATEGORIES.has(group.category);
+    const capKind = isComponentCategory ? null : catalogCapKind(group.applicatorTypes ?? [], previews);
+    const capPhoto = useCatalogCapPhotos({ capKind, neck: group.neckThreadSize, variants: previews, allowVariantImageFallback: isComponentCategory });
     const showCapDots = previews.length > 1 || (capKind != null && previews.length === 1);
 
     // {capacity} · {neck} · {glass} · {fitment}, the fitment of the SKU being sold.
@@ -360,6 +361,87 @@ function ProductGroupCard({
                 />
             </div>
         </article>
+    );
+}
+
+function CatalogSortMenu({
+    value,
+    options,
+    onChange,
+}: {
+    value: SortValue;
+    options: Array<{ value: SortValue; label: string }>;
+    onChange: (next: SortValue) => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const rootRef = useRef<HTMLDivElement>(null);
+    const selected = options.find((opt) => opt.value === value) ?? options[0];
+
+    useEffect(() => {
+        if (!open) return;
+        const onPointerDown = (event: MouseEvent) => {
+            if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+                setOpen(false);
+            }
+        };
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") setOpen(false);
+        };
+        document.addEventListener("mousedown", onPointerDown);
+        document.addEventListener("keydown", onKeyDown);
+        return () => {
+            document.removeEventListener("mousedown", onPointerDown);
+            document.removeEventListener("keydown", onKeyDown);
+        };
+    }, [open]);
+
+    return (
+        <div ref={rootRef} className="relative ml-auto min-w-0 flex-1 lg:flex-none">
+            <button
+                id="catalog-sort"
+                type="button"
+                aria-label="Sort catalog results"
+                aria-haspopup="listbox"
+                aria-expanded={open}
+                onClick={() => setOpen((prev) => !prev)}
+                className="flex h-10 w-full cursor-pointer items-center justify-between gap-2.5 rounded-md border border-[#d9cdb9] bg-white px-3 text-[12px] text-[#1c1c1e] outline-none transition-colors hover:border-[#b9a88e] focus-visible:border-[#1c1c1e] lg:h-[34px] lg:min-w-[200px] lg:w-auto"
+            >
+                <span className="truncate">{selected?.label}</span>
+                <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-[#5d6b7e]" aria-hidden />
+            </button>
+            {open && (
+                <ul
+                    role="listbox"
+                    aria-label="Sort catalog results"
+                    className="absolute right-0 z-40 mt-1.5 w-full min-w-[220px] rounded-md border border-[#d9cdb9] bg-white py-1.5 shadow-[0_10px_28px_rgba(28,28,30,0.12)]"
+                >
+                    {options.map((opt) => {
+                        const active = opt.value === value;
+                        return (
+                            <li key={opt.value} role="option" aria-selected={active}>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        onChange(opt.value);
+                                        setOpen(false);
+                                    }}
+                                    className={`flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[12px] transition-colors ${
+                                        active
+                                            ? "bg-[#f5f3ef] font-medium text-[#1c1c1e]"
+                                            : "text-[#1c1c1e] hover:bg-[#faf8f5]"
+                                    }`}
+                                >
+                                    <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[#9a7a48]" aria-hidden>
+                                        {active ? <Check className="h-3.5 w-3.5" /> : null}
+                                    </span>
+                                    <span className="truncate">{opt.label}</span>
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </div>
     );
 }
 
@@ -1640,21 +1722,14 @@ export default function CatalogClient({
                             </button>
                         )}
                     </div>
-                    <div className="relative ml-auto min-w-0 flex-1 lg:flex-none">
-                        <label htmlFor="catalog-sort" className="sr-only">{t("sortBy")}</label>
-                        <select
-                            id="catalog-sort"
-                            value={sortBy}
-                            onChange={(e) => handleSortChange(e.target.value as SortValue)}
-                            aria-label="Sort catalog results"
-                            className="h-10 w-full cursor-pointer appearance-none rounded-md border border-[#d9cdb9] bg-white pl-3 pr-8 text-[12px] text-[#1c1c1e] outline-none focus:border-[#1c1c1e] lg:h-[34px] lg:w-auto"
-                        >
-                            {catalogSortMenuOptions(Boolean(filters.search)).map((opt) => (
-                                <option key={opt.value} value={opt.value}>{sortLabel(opt.value)}</option>
-                            ))}
-                        </select>
-                        <ArrowUpDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5d6b7e]" aria-hidden />
-                    </div>
+                    <CatalogSortMenu
+                        value={sortBy}
+                        options={catalogSortMenuOptions(Boolean(filters.search)).map((opt) => ({
+                            value: opt.value,
+                            label: sortLabel(opt.value),
+                        }))}
+                        onChange={handleSortChange}
+                    />
                     <ViewToggle value={viewMode} onChange={handleViewChange} labels={{ visual: t("viewVisual"), line: t("viewLineItems") }} />
                 </div>
 
