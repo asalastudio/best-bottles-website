@@ -291,8 +291,9 @@ function ProductGroupCard({
     // calibrated cap swap (see CatalogCardPreview).
     const pickedHero = pickedCap?.websiteSku ? getCatalogHero(group.slug, [pickedCap], pickedCap.websiteSku) : null;
     const purchaseVariant = pickedCap ? capPurchases[pickedCap.id] : defaultPurchase;
-    const capKind = COMPONENT_CATEGORIES.has(group.category) ? null : catalogCapKind(group.applicatorTypes ?? [], previews);
-    const capPhoto = useCatalogCapPhotos({ capKind, neck: group.neckThreadSize, variants: previews });
+    const isComponentCategory = COMPONENT_CATEGORIES.has(group.category);
+    const capKind = isComponentCategory ? null : catalogCapKind(group.applicatorTypes ?? [], previews);
+    const capPhoto = useCatalogCapPhotos({ capKind, neck: group.neckThreadSize, variants: previews, allowVariantImageFallback: isComponentCategory });
     const showCapDots = previews.length > 1 || (capKind != null && previews.length === 1);
 
     // {capacity} · {neck} · {glass} · {fitment}, the fitment of the SKU being sold.
