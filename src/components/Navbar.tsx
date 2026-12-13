@@ -195,7 +195,7 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
             ? "Listening..."
             : isTranscribing
                 ? "Transcribing..."
-                : "Search bottles, closures, families...";
+                : "Search bottles, caps...";
 
     const stopDictation = () => {
         if (silenceTimerRef.current) {
@@ -437,8 +437,10 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                         <div className="ml-auto flex min-w-9 shrink-0 items-center justify-end space-x-2 xl:ml-0 xl:min-w-0 xl:justify-self-end">
                         {!hideSearch && (
                             <form
+                                action={localizeHref(locale, "/catalog")}
+                                method="get"
                                 onSubmit={handleSearchSubmit}
-                                className="group/search relative hidden min-w-0 items-center space-x-2 rounded-xl border border-champagne bg-white/60 px-3 py-2 transition-all duration-200 focus-within:border-muted-gold focus-within:ring-2 focus-within:ring-muted-gold/15 xl:flex xl:w-[170px] 2xl:w-[270px]"
+                                className="group/search relative hidden min-w-0 items-center space-x-2 rounded-xl border border-champagne bg-white/60 px-3 py-2 transition-all duration-200 focus-within:border-muted-gold focus-within:ring-2 focus-within:ring-muted-gold/15 xl:flex xl:w-[215px] 2xl:w-[270px]"
                                 suppressHydrationWarning
                             >
                             <MagnifyingGlass className="text-slate shrink-0" size={16} />
@@ -511,8 +513,8 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                             >
                                 <ShoppingBag className="text-obsidian" size={20} />
                                 {mounted && isCartHydrated && itemCount > 0 && (
-                                    <span className="absolute top-0.5 right-0.5 bg-muted-gold text-white text-[10px] w-[16px] h-[16px] flex items-center justify-center rounded-full font-semibold">
-                                        {itemCount > 99 ? "99" : itemCount}
+                                    <span className="absolute top-0.5 right-0.5 bg-muted-gold text-white text-[10px] min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full font-semibold leading-none">
+                                        {itemCount > 99 ? "99+" : itemCount}
                                     </span>
                                 )}
                             </button>
@@ -582,6 +584,8 @@ export default function Navbar({ variant = "home", initialSearchValue, hideSearc
                     {!hideSearch && !hideMobileSearch && (
                         <div data-mobile-search="" className="flex xl:hidden pb-3 border-t border-champagne/40 pt-2">
                             <form
+                            action={localizeHref(locale, "/catalog")}
+                            method="get"
                             onSubmit={handleSearchSubmit}
                             className="group/search relative flex flex-1 items-center border border-champagne rounded-xl px-3 py-2 bg-white/60 focus-within:border-muted-gold focus-within:ring-2 focus-within:ring-muted-gold/15 transition-all duration-200 space-x-2"
                             suppressHydrationWarning

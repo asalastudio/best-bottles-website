@@ -22,6 +22,7 @@ import { useGrace } from "@/components/useGrace";
 import type { ProductVariant } from "@/app/products/[slug]/ProductDetailClient";
 import { analytics } from "@/lib/analytics";
 import { checkoutMinimum, isCheckoutReady, isSoldOutStockStatus } from "@/lib/checkout";
+import { isOneMlVialGroup } from "@/lib/products/one-ml-vial-applicators";
 import { dispatchPdpContextChange, publishPdpGroup } from "@/lib/grace/pageContextEvents";
 import {
     GRACE_PDP_PLATE_EVENT,
@@ -380,7 +381,7 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
             capColor: rectangleGlass ? null : activeCap?.name ?? null,
             category: group.category,
             neckThreadSize: selected.neckThreadSize ?? group.neckThreadSize ?? null,
-            imageUrl: getProductHero(selected.websiteSku)?.url ?? selected.imageUrl ?? null,
+            imageUrl: getProductHero(selected.websiteSku)?.url ?? selected.imageUrl ?? platesBySku[selected.graceSku]?.image ?? (selected.websiteSku ? platesBySku[selected.websiteSku]?.image : null) ?? null,
             webPrice1pc: selected.webPrice1pc ?? null,
             webPrice10pc: selected.webPrice10pc ?? null,
             webPrice12pc: selected.webPrice12pc ?? null,
@@ -392,7 +393,7 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
         setQty(1);
         if (addedTimer.current != null) window.clearTimeout(addedTimer.current);
         addedTimer.current = window.setTimeout(() => setAddedQty(null), ADDED_FLASH_MS);
-    }, [selected, addState, tiers, qty, addItems, group, title, checkoutReady, slug, activeCap?.name, rectangleGlass]);
+    }, [selected, addState, tiers, qty, addItems, group, title, checkoutReady, slug, activeCap?.name, rectangleGlass, platesBySku]);
 
     // ── in this order: the cart's view of this page's lines ───────────────
     const pageSlugs = useMemo(() => new Set([slug, ...siblings.map((sibling) => sibling.slug)]), [slug, siblings]);
@@ -419,7 +420,12 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
     const capName = showingBlackDropper ? "Shiny Black preview" : activeCap?.name ?? null;
     const description = selected?.websiteSku ? descriptions[selected.websiteSku] ?? null : null;
     // The headline names the SKU in the buy box: a new cap, roller or finish changes it with the pick.
-    const option = optionLabel(rollerOption, fitment, capName);
+    const isPlugVial = isOneMlVialGroup(slug);
+    const displayTitle = isPlugVial
+        ? `1 ml ${slug.toLowerCase().includes("amber") ? "Amber" : "Clear"} Vial Bottle with Plug`
+        : title;
+    const rawOption = optionLabel(rollerOption, fitment, capName);
+    const option = isPlugVial && rawOption ? rawOption.replace(/\bCap\b/g, "Plug") : rawOption;
     const capacityLabel = `${group.capacityMl != null ? `${group.capacityMl} ml` : group.capacity ?? ""} ${group.family ?? ""}`.trim();
     const bodyKit = clearKit ?? kitFor(kitsBySku, { websiteSku: group.primaryWebsiteSku, graceSku: group.primaryGraceSku });
     const hasMeasuredFiveBody = bodyKit?.parts.some(part => part.slot === "body"
@@ -451,7 +457,7 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
     });
     const swatchStyle = materialSwatch(kit, activeCap?.swatchName ?? capName);
     const selectionName = rectangleGlass ? rectangleGlass + " glass · Glass stopper"
-        : glassLabel(group.color) + " glass" + (capName ? " · " + capName + " cap" : fitment ? " · " + fitment : "");
+        : glassLabel(group.color) + " glass" + (capName ? ` · ${capName} ${isPlugVial ? "plug" : "cap"}` : fitment ? " · " + fitment : "");
     const stickyQty = stickyPackTier && stickyPackTier.minQty > 1
         ? `${stickyPack.packs.toLocaleString("en-US")} × Set of ${stickyPackTier.minQty.toLocaleString("en-US")}`
         : `${qty.toLocaleString("en-US")} × ${(stickyPackTier?.appliesAtCheckout ? stickyPackTier.unitPrice : unitPrice) != null ? formatPrice((stickyPackTier?.appliesAtCheckout ? stickyPackTier.unitPrice : unitPrice)!) : "—"}`;
@@ -477,13 +483,13 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
                 <nav className={styles.breadcrumb} aria-label="Breadcrumb" data-testid="pdp-breadcrumb">
                     <LocaleLink href="/catalog">Catalog</LocaleLink>{"  ›  "}
                     <LocaleLink href={familyHref}>{group.family}</LocaleLink>{"  ›  "}
-                    <span className={styles.breadcrumbCurrent}>{title}</span>
+                    <span className={styles.breadcrumbCurrent}>{displayTitle}</span>
                 </nav>
 
                 <div className={styles.grid}>
                     <PdpStage
                         pickLine={pickLine(glassName, rollerOption, rollerOption ? null : fitment, rectangleGlass ? null : capName)}
-                        finishKind={rectangleGlass || teardropGlassPicker ? "glass" : "cap"}
+                        finishKind={rectangleGlass || teardropGlassPicker ? "glass" : isPlugVial ? "plug" : "cap"}
                         view={shownView}
                         availableViews={views}
                         onViewChange={onView}
@@ -521,7 +527,7 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
                         <div className={styles.titleBlock}>
                             <span className={styles.eyebrow} data-testid="pdp-eyebrow">{capacityEyebrow(group)}</span>
                             <h1 className={styles.title} data-testid="pdp-title">
-                                <UnbrokenHyphens text={title} />
+                                <UnbrokenHyphens text={displayTitle} />
                                 {option ? (
                                     <span className={styles.titleOption} data-testid="pdp-title-option">
                                         <span className={styles.visuallyHidden}> - </span>{option}
