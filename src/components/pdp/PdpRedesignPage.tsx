@@ -393,7 +393,7 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
         setQty(1);
         if (addedTimer.current != null) window.clearTimeout(addedTimer.current);
         addedTimer.current = window.setTimeout(() => setAddedQty(null), ADDED_FLASH_MS);
-    }, [selected, addState, tiers, qty, addItems, group, title, checkoutReady, slug, activeCap?.name, rectangleGlass]);
+    }, [selected, addState, tiers, qty, addItems, group, title, checkoutReady, slug, activeCap?.name, rectangleGlass, platesBySku]);
 
     // ── in this order: the cart's view of this page's lines ───────────────
     const pageSlugs = useMemo(() => new Set([slug, ...siblings.map((sibling) => sibling.slug)]), [slug, siblings]);
