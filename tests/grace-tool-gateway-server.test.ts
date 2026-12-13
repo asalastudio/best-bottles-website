@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { prioritizeCapFinishMatches } from "@/lib/grace/toolGatewayServer";
 import {
     executeGraceServerTool,
     normalizeGraceServerToolCall,
@@ -117,4 +118,30 @@ it("keeps refinement verification separate from raw row requests at the public b
     const parsed = parsePublicGraceToolCall({ tool_name: "searchCatalog", parameters: { ...base, verifyRefinements: true } });
     expect(parsed.gatewayParameters.verifyRefinements).toBe(true);
     expect(() => parsePublicGraceToolCall({ tool_name: "searchCatalog", parameters: { ...base, verifyRefinements: "true" } })).toThrow("verifyRefinements must be boolean");
+});
+
+describe("prioritizeCapFinishMatches", () => {
+    it("floats exact cap finish matches ahead of unrelated caps while keeping relative order", () => {
+        const rows = [
+            { websiteSku: "GBCyl9RollBlkDot", capColor: "Black with Dots", itemName: "9 ml Cylinder Roll-On Black with Dots" },
+            { websiteSku: "GBCyl9RollShnGl", capColor: "Shiny Gold", itemName: "9 ml Cylinder Roll-On Shiny Gold" },
+            { websiteSku: "GBCyl9RollMattGl", capColor: "Matte Gold", itemName: "9 ml Cylinder Roll-On Matte Gold" },
+            { websiteSku: "GBCylAmb9RollMattGl", capColor: "Matte Gold", itemName: "9 ml Amber Cylinder Roll-On Matte Gold" },
+        ];
+        const ranked = prioritizeCapFinishMatches(rows, "9 ml cylinder roll-ons with matte gold caps");
+        expect(ranked.map((r) => r.websiteSku)).toEqual([
+            "GBCyl9RollMattGl",
+            "GBCylAmb9RollMattGl",
+            "GBCyl9RollShnGl",
+            "GBCyl9RollBlkDot",
+        ]);
+    });
+
+    it("leaves row order unchanged when no cap finish is requested", () => {
+        const rows = [
+            { websiteSku: "A", capColor: "Black", itemName: "9 ml Cylinder" },
+            { websiteSku: "B", capColor: "Matte Gold", itemName: "9 ml Cylinder" },
+        ];
+        expect(prioritizeCapFinishMatches(rows, "9 ml cylinder roll-ons").map((r) => r.websiteSku)).toEqual(["A", "B"]);
+    });
 });

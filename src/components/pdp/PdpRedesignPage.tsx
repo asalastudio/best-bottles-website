@@ -590,7 +590,7 @@ export default function PdpRedesignPage({ slug, group, variants, siblings, kitsB
 
                 <PdpTechSheet
                     rows={measuredTechRows}
-                    pdfHref={hasMeasuredFiveBody ? null : `/api/pdf/tech-sheet/${encodeURIComponent(slug)}${selected?.graceSku ? `?sku=${encodeURIComponent(selected.graceSku)}` : ""}`}
+                    pdfHref={hasMeasuredFiveBody ? null : `/api/pdf/tech-sheet/${encodeURIComponent(slug)}${(selected?.websiteSku || selected?.graceSku) ? `?sku=${encodeURIComponent(selected.websiteSku || selected.graceSku)}` : ""}`}
                     drawing={hasMeasuredFiveBody ? null : drawingFor(slug, selected, drawingStyleFromQuery(searchParams.get("drawing")))}
                     technical={hasMeasuredFiveBody ? null : technicalDrawingFor(drawingBodyId(slug))}
                     labelFit={hasMeasuredFiveBody ? null : labelFitFor(drawingBodyId(slug))}

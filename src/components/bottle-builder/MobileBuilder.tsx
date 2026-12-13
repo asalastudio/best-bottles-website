@@ -26,6 +26,11 @@ export function shortFinishLabel(name: string) {
     return name.replace(/\s+Cap$/i, "").replace(/\s+with\s+/i, " + ").trim();
 }
 
+function cleanProfileLabel(label: string | undefined) {
+    if (!label) return "";
+    return [...new Set(label.trim().split(/\s+/))].join(" ");
+}
+
 type LastAdded = { name: string; quantity: number; total?: number | null; lines?: string[] };
 
 type Props = {
@@ -211,7 +216,7 @@ export default function MobileBuilder(p: Props) {
     function closePreview() { setPreviewZoom(1); }
     const clearFilters = () => { p.onFilter("size", ""); p.onFilter("neck", ""); p.onFilter("application", ""); };
     const previewImage = (expandedView = false) => preview && previewConfig && <BuilderImage config={previewConfig} parts={parts} stage={displayStage} expanded={expandedView} showCover={p.showCover} bodyReference={bodyReference} frameConfigurations={body?.configurations}
-        label={`${body?.capacityMl} ml ${stage < 2 ? preview.color : color} ${body?.profileLabel}${stage >= 2 && fitment ? ` with ${displayApplicatorName(fitment)}` : " bottle"}${stage >= 3 && closure ? `, ${closure}` : ""}`} />;
+        label={`${body?.capacityMl} ml ${stage < 2 ? preview.color : color} ${cleanProfileLabel(body?.profileLabel)}${stage >= 2 && fitment ? ` with ${displayApplicatorName(fitment)}` : " bottle"}${stage >= 3 && closure ? `, ${closure}` : ""}`} />;
 
     return <div ref={root} className={styles.mobile} data-mobile-builder data-stage={stage} data-keyboard={keyboardOpen} data-large-text={largeText} data-confirm={Boolean(p.lastAdded)} aria-busy={busy}
         style={{ "--action-height": `${showBar ? barHeight : 0}px` } as CSSProperties}>
@@ -240,7 +245,7 @@ export default function MobileBuilder(p: Props) {
             </div>
         </div>
         {stage > 0 && body && <div className={styles.selectedBottle}>
-            <div><h2>{body.capacityMl} ml {body.profileLabel}{color ? ` · ${color}` : ""}</h2><p>{fitment && stage > 1 ? `${displayApplicatorName(fitment)} · ` : ""}{closure && stage === 3 ? `${shortFinishLabel(closure)} · ` : ""}{body.neck}{runningPrice ? ` · ${runningPrice}` : ""}</p></div>
+            <div><h2>{body.capacityMl} ml {cleanProfileLabel(body.profileLabel)}{color ? ` · ${color}` : ""}</h2><p>{fitment && stage > 1 ? `${displayApplicatorName(fitment)} · ` : ""}{closure && stage === 3 ? `${shortFinishLabel(closure)} · ` : ""}{body.neck}{runningPrice ? ` · ${runningPrice}` : ""}</p></div>
             <button onClick={() => go(0)} disabled={busy} aria-label="Edit bottle">Edit</button>
         </div>}
         {stage > 0 && p.bodyNotice}
@@ -258,10 +263,10 @@ export default function MobileBuilder(p: Props) {
                 <button ref={filterTrigger} className={styles.filterButton} aria-haspopup="dialog" aria-expanded={filterOpen} onClick={() => { setFilterOpen(true); filters.current?.showModal(); }}><SlidersHorizontal size={18} /> Filter{activeFilters && <span aria-label="active">●</span>}</button>
             </div><p className={styles.count}>{visible.length} bottle {visible.length === 1 ? "option" : "options"}</p>
             <fieldset disabled={busy} className={styles.group}><legend className={styles.srOnly}>Size</legend><div className={styles.bottleGrid}>
-                {visible.map((b, index) => <Choice key={b.id} name={`${id}-bottle`} value={b.id} selected={body?.id === b.id} label={`${b.capacityMl} ml, ${b.neck} neck${b.profileLabel !== b.family ? `, ${b.profileLabel}` : ""}`} onSelect={() => choose({ bodyId: b.id })} onTap={() => setTapped(true)} onIntent={p.onBodyIntent && (() => p.onBodyIntent!(b.id))}>
-                    <div className={styles.bottleThumb}><BuilderImage config={clearBodyPreview(b)} parts={previewParts(clearBodyPreview(b), "body")} scale={1.08 * Math.max(.55, p.chooserScale(b))} label={`${b.capacityMl} ml ${b.profileLabel}`} thumbnail placeholder priority={index < CHOOSER_PRIORITY_TILES} /></div>
-                    <strong>{b.capacityMl} ml</strong>{b.profileLabel !== b.family && <span>{b.profileLabel}</span>}<span>Neck: {b.neck}</span>
-                </Choice>)}
+                {visible.map((b, index) => { const profile = cleanProfileLabel(b.profileLabel); return <Choice key={b.id} name={`${id}-bottle`} value={b.id} selected={body?.id === b.id} label={`${b.capacityMl} ml, ${b.neck} neck${profile !== b.family ? `, ${profile}` : ""}`} onSelect={() => choose({ bodyId: b.id })} onTap={() => setTapped(true)} onIntent={p.onBodyIntent && (() => p.onBodyIntent!(b.id))}>
+                    <div className={styles.bottleThumb}><BuilderImage config={clearBodyPreview(b)} parts={previewParts(clearBodyPreview(b), "body")} scale={1.08 * Math.max(.55, p.chooserScale(b))} label={`${b.capacityMl} ml ${profile}`} thumbnail placeholder priority={index < CHOOSER_PRIORITY_TILES} /></div>
+                    <strong>{b.capacityMl} ml</strong>{profile !== b.family && <span>{profile}</span>}<span>Neck: {b.neck}</span>
+                </Choice>; })}
             </div></fieldset>
             {!visible.length && <div className={styles.empty}><p>No bottles match these filters.</p><button onClick={clearFilters}>Clear filters</button><Link href={`/catalog?families=${encodeURIComponent(p.family)}`}>Browse catalog</Link></div>}
         </>}

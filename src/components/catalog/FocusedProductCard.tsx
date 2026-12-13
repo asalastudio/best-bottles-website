@@ -101,6 +101,7 @@ export default function FocusedProductCard({ product, finderUrl, onOpen, imageLo
                 family={product.family}
                 slug={product.slug}
                 selected={pickedCap}
+                defaultSku={defaultCap?.websiteSku ?? defaultCap?.graceSku ?? null}
                 imageLoading={imageLoading}
                 sizes={FOCUSED_CARD_IMAGE_SIZES}
             />

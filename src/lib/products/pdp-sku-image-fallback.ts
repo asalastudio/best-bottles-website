@@ -9,7 +9,9 @@ const BLUE_HALF_DRAM_VIAL_IMAGES: Readonly<Record<string, string>> = {
 
 const LAUNCH_RECOVERY_2026_12_13_IMAGES: Readonly<Record<string, string>> = {
   "PKG-BOX-WHT-WINDOW-SM": "/images/pdp/launch-recovery-2026-12-13/PKG-BOX-WHT-WINDOW-SM.webp",
+  "gift-box-0ml-clear": "/images/pdp/launch-recovery-2026-12-13/PKG-BOX-WHT-WINDOW-SM.webp",
   "PKG-BOX-BRN-4X4X4": "/images/pdp/launch-recovery-2026-12-13/PKG-BOX-BRN-4X4X4.webp",
+  "unknown-0ml-clear": "/images/pdp/launch-recovery-2026-12-13/PKG-BOX-BRN-4X4X4.webp",
   RecloseableBags9x12: "/images/pdp/launch-recovery-2026-12-13/RecloseableBags9x12.webp",
   "ACC-RCB-9X12": "/images/pdp/launch-recovery-2026-12-13/RecloseableBags9x12.webp",
   CJBlu3: "/images/pdp/launch-recovery-2026-12-13/CJBlu3.webp",
