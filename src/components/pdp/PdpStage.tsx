@@ -62,7 +62,7 @@ export type GlassLineupItem = {
 
 export type PdpStageProps = {
     pickLine: string;
-    finishKind?: "cap" | "glass";
+    finishKind?: "cap" | "glass" | "plug";
     view: StageView;
     availableViews: StageView[];
     onViewChange: (view: StageView) => void;
@@ -222,22 +222,24 @@ export default function PdpStage({
                 </div>}
             </div>
 
-            {!singleTola && <div className={styles.rail} role="group" aria-label={finishKind === "glass" ? "Glass colors" : "Caps"} data-testid="pdp-cap-rail">
+            {!singleTola && <div className={styles.rail} role="group" aria-label={finishKind === "glass" ? "Glass colors" : finishKind === "plug" ? "Plugs" : "Caps"} data-testid="pdp-cap-rail">
                 <span className={styles.railLabel}>
-                    <span className={styles.railLabelDesktop}>{finishKind === "glass" ? "GLASS" : "CAPS"} {caps.length}</span>
-                    {activeCapName ? <span className={styles.railLabelMobile}>{finishKind === "glass" ? "GLASS" : "CAP"} · {activeCapName}</span> : null}
+                    <span className={styles.railLabelDesktop}>{finishKind === "glass" ? "GLASS" : finishKind === "plug" ? "PLUGS" : "CAPS"} {caps.length}</span>
+                    {activeCapName ? <span className={styles.railLabelMobile}>{finishKind === "glass" ? "GLASS" : finishKind === "plug" ? "PLUG" : "CAP"} · {activeCapName}</span> : null}
                 </span>
                 <div className={styles.railTrack} ref={railRef}>
                 {caps.map((cap) => {
                     const body = finishKind === "glass" ? bodyPart(cap.kit) : null;
                     const parts = body ? [body] : closureParts(cap.kit);
+                    const isPalePlug = finishKind === "plug" && /white/i.test(cap.name);
                     return (
                         <button
                             key={cap.id}
                             type="button"
                             className={styles.railButton}
+                            style={isPalePlug ? { backgroundColor: "#e8e3da" } : undefined}
                             aria-pressed={cap.id === activeCapId}
-                            aria-label={cap.name + (finishKind === "glass" ? " glass" : " cap")}
+                            aria-label={cap.name + (finishKind === "glass" ? " glass" : finishKind === "plug" ? " plug" : " cap")}
                             title={cap.name}
                             data-cap-id={cap.id}
                             data-unavailable={cap.unavailable ? "true" : undefined}
