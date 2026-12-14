@@ -182,6 +182,18 @@ export default function CatalogCardPreview({ title, catalogHero, imageUrl, heroH
         </LocaleLink>;
     }
 
+    // A picked finish with its own exact-SKU approved studio hero always wins
+    // over a generic plate swap, so switching variants (e.g. 9 ml Rectangle
+    // Clear -> Cobalt Blue / Green) renders at identical scale with zero jump.
+    if (catalogHero && selected && selectedHero && selectedHero.websiteSku === skuOf(selected)
+        && selectedHero.url !== catalogHero.url) {
+        return <ProductCardImagePreview
+            productTitle={`${title}, ${selected.label}`} defaultImage={{ url: null, alt: `${title}, ${selected.label}` }} catalogHero={selectedHero}
+            productHref={href} variantPreviews={[]} sizes={sizes}
+            auditMeta={{ surface: "catalog-card", family, productGroupSlug: slug, websiteSku: selectedHero.websiteSku }}
+        />;
+    }
+
     if (catalogHero && heroSwap && heroSwapUrl && !failed.has(heroSwapUrl)) {
         // bone × the hero's own shadow × the plate. The wrapper carries the bone
         // and the hero's framing so both multiplies blend inside it (a transform
@@ -199,18 +211,6 @@ export default function CatalogCardPreview({ title, catalogHero, imageUrl, heroH
                 </span>
             </span>
         </LocaleLink>;
-    }
-
-    // A picked finish with its own approved hero shows that hero when no swap can
-    // draw it. While plates load for a calibrated hero the swap may still come,
-    // so the card waits rather than flicker between the two.
-    if (catalogHero && selected && selectedHero && selectedHero.websiteSku === skuOf(selected)
-        && selectedHero.url !== catalogHero.url && !(heroSwap && assemblyPlates === undefined)) {
-        return <ProductCardImagePreview
-            productTitle={`${title}, ${selected.label}`} defaultImage={{ url: null, alt: `${title}, ${selected.label}` }} catalogHero={selectedHero}
-            productHref={href} variantPreviews={[]} sizes={sizes}
-            auditMeta={{ surface: "catalog-card", family, productGroupSlug: slug, websiteSku: selectedHero.websiteSku }}
-        />;
     }
 
     // A selected SKU without a calibrated swap still shows its own photograph.

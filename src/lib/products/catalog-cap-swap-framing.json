@@ -4431,22 +4431,6 @@
     "match": 0.833,
     "shadow": "/images/catalog/cap-swap-shadows/GBVialAmb1o5WhtCapSht.449a34190f.webp"
   },
-  "/images/catalog/batch6-approved-2026-09-25/GBRoyal13MtlRollBlkDot.ba56b3f85745.webp": {
-    "plate": "capOff",
-    "scale": 0.6526,
-    "x": 0.17224,
-    "y": 0.28324,
-    "match": 0.929,
-    "shadow": "/images/catalog/cap-swap-shadows/GBRoyal13MtlRollBlkDot.9a03571748.webp"
-  },
-  "/images/catalog/batch6-approved-2026-09-25/GBRoyal13Gl.9f18cac7a783.webp": {
-    "plate": "capOff",
-    "scale": 0.6588,
-    "x": 0.16836,
-    "y": 0.27801,
-    "match": 0.933,
-    "shadow": "/images/catalog/cap-swap-shadows/GBRoyal13Gl.6fc51754c6.webp"
-  },
   "/images/catalog/batch3-approved-2026-09-25/GBSQSTClear.afa19fb38658.webp": {
     "plate": "capped",
     "scale": 0.54524,
@@ -4454,5 +4438,21 @@
     "y": 0.38567,
     "match": 0.913,
     "shadow": "/images/catalog/cap-swap-shadows/GBSQSTClear.7af38240d1.webp"
+  },
+  "/images/catalog/batch6-approved-2026-09-25/GBRoyal13MtlRollBlkDot.342e1fc4ef25.webp": {
+    "plate": "capOff",
+    "scale": 0.6526,
+    "x": 0.17224,
+    "y": 0.28324,
+    "match": 0.929,
+    "shadow": "/images/catalog/cap-swap-shadows/GBRoyal13MtlRollBlkDot.9a03571748.webp"
+  },
+  "/images/catalog/batch6-approved-2026-09-25/GBRoyal13Gl.f6a4fcad8fbd.webp": {
+    "plate": "capOff",
+    "scale": 0.6588,
+    "x": 0.16836,
+    "y": 0.27801,
+    "match": 0.933,
+    "shadow": "/images/catalog/cap-swap-shadows/GBRoyal13Gl.6fc51754c6.webp"
   }
 }
