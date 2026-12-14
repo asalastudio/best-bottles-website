@@ -1,7 +1,7 @@
 "use client";
 
 import { catalogCardImageLoading } from "@/lib/products/catalog-card-image";
-import { rectangleApplicatorGlass } from "@/lib/products/rectangle-applicator";
+import { RECTANGLE_APPLICATOR_SLUG, rectangleApplicatorGlass } from "@/lib/products/rectangle-applicator";
 import { useRegion } from "@/components/RegionProvider";
 
 import { getShopCollection } from "@/lib/shopCollections";
@@ -293,7 +293,12 @@ function ProductGroupCard({
     const purchaseVariant = pickedCap ? capPurchases[pickedCap.id] : defaultPurchase;
     const isComponentCategory = COMPONENT_CATEGORIES.has(group.category);
     const capKind = isComponentCategory ? null : catalogCapKind(group.applicatorTypes ?? [], previews);
-    const capPhoto = useCatalogCapPhotos({ capKind, neck: group.neckThreadSize, variants: previews, allowVariantImageFallback: isComponentCategory });
+    const capPhoto = useCatalogCapPhotos({
+        capKind,
+        neck: group.neckThreadSize,
+        variants: previews,
+        allowVariantImageFallback: isComponentCategory || group.slug === RECTANGLE_APPLICATOR_SLUG,
+    });
     const showCapDots = previews.length > 1 || (capKind != null && previews.length === 1);
 
     // {capacity} · {neck} · {glass} · {fitment}, the fitment of the SKU being sold.
