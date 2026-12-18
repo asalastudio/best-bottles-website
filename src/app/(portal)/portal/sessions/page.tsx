@@ -73,7 +73,7 @@ export default async function PortalGraceSessions() {
                                 {formatWhen(session.lastMessageAt)}
                             </p>
                             <p data-label="Messages" className="font-sans text-[12px] text-neutral-400 text-right tabular-nums">
-                                {session.messageCount} msgs
+                                {session.messageCount} {session.messageCount === 1 ? "message" : "messages"}
                             </p>
                         </Link>
                     ))}

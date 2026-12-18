@@ -1255,9 +1255,8 @@ async function runGraceTurn(ctx: ActionCtx, args: ObjectType<typeof graceTurnArg
             tools: GRACE_TOOLS,
             tool_choice: "auto",
             parallel_tool_calls: true,
-            // GPT-5: lower reasoning for fast conversational replies.
-            // Voice mode wants sub-2s; text mode (portal) is OK with "low".
-            reasoning_effort: isVoice ? "minimal" : "low",
+            // GPT-5.4 Chat Completions requires "none" with function tools.
+            reasoning_effort: "none",
             messages,
         }),
         {

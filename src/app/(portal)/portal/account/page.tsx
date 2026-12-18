@@ -8,10 +8,7 @@ import PortalAddressForm from "@/components/portal/PortalAddressForm";
 import { getPortalAccountData, getPortalAddresses } from "@/lib/portal/server";
 import { saveAddressAction } from "../actions";
 
-function formatCurrency(value: number | null | undefined) {
-    if (typeof value !== "number") return "—";
-    return value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-}
+import { formatCurrency } from "@/lib/portal/currency";
 
 export default async function PortalAccount() {
     await ensurePortalProfileForViewerSafely();

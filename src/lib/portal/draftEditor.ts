@@ -32,7 +32,7 @@ export type ResolvedDraftLine = {
 
 export type LineResolution =
     | { ok: true; line: ResolvedDraftLine }
-    | { ok: false; sku: string; reason: "unknown_sku" | "no_price" };
+    | { ok: false; sku: string; reason: "unknown_sku" | "no_price" | "invalid_quantity" };
 
 /** Shopify wants the numeric id; Convex stores the full gid. */
 function numericVariantId(gid: string | null | undefined): string | undefined {
@@ -48,7 +48,10 @@ export async function resolveDraftLines(
 
     return await Promise.all(inputs.map(async (input): Promise<LineResolution> => {
         const sku = input.sku.trim();
-        const quantity = Math.max(1, Math.floor(input.quantity));
+        const quantity = input.quantity;
+        if (!Number.isSafeInteger(quantity) || quantity < 1) {
+            return { ok: false, sku, reason: "invalid_quantity" };
+        }
 
         const hit = await convex.query(api.products.lookupSku, { sku });
         if (!hit?.product) return { ok: false, sku, reason: "unknown_sku" };
@@ -84,6 +87,9 @@ export async function setDraftLinesForViewer(
 ): Promise<{ rejected: LineResolution[]; lineCount: number; totalAmount: number }> {
     const viewer = await requirePortalViewer();
     const resolutions = await resolveDraftLines(inputs);
+    // This mutation replaces the entire draft. Never save a partial replacement.
+    const rejected = resolutions.filter((r) => !r.ok);
+    if (rejected.length) return { rejected, lineCount: 0, totalAmount: 0 };
     const accepted = resolutions.flatMap((r) => (r.ok ? [r.line] : []));
 
     const result = await getPortalConvex().mutation(api.portal.setDraftLineItems, {
@@ -94,7 +100,7 @@ export async function setDraftLinesForViewer(
     });
 
     return {
-        rejected: resolutions.filter((r) => !r.ok),
+        rejected,
         lineCount: result.lineCount,
         totalAmount: result.totalAmount,
     };
@@ -246,7 +252,7 @@ export async function searchProductsForViewer(term: string): Promise<PadSearchHi
 
 export type AddToDraftResult =
     | { ok: true; draftId: string; draftName: string; sku: string; quantity: number }
-    | { ok: false; reason: "unknown_sku" | "no_price" | "draft_closed" };
+    | { ok: false; reason: "unknown_sku" | "no_price" | "invalid_quantity" | "draft_closed" };
 
 /**
  * Add one SKU to an open draft from the catalogue.
@@ -272,7 +278,8 @@ export async function addSkuToOpenDraftForViewer(args: {
     const viewer = await requirePortalViewer();
     const convex = getPortalConvex();
     const sku = args.sku.trim();
-    const quantity = Math.max(1, Math.floor(args.quantity) || 1);
+    const quantity = args.quantity;
+    if (!Number.isSafeInteger(quantity) || quantity < 1) return { ok: false, reason: "invalid_quantity" };
     if (!sku) return { ok: false, reason: "unknown_sku" };
 
     // Resolve the SKU before touching a draft, so an unknown one does not
@@ -308,7 +315,9 @@ export async function addSkuToOpenDraftForViewer(args: {
     if (existing) existing.quantity += quantity;
     else merged.push({ sku, quantity });
 
-    await setDraftLinesForViewer(target._id, merged);
+    const saved = await setDraftLinesForViewer(target._id, merged);
+    const issue = saved.rejected[0];
+    if (issue && !issue.ok) return { ok: false, reason: issue.reason };
 
     return { ok: true, draftId: target._id, draftName: target.name, sku, quantity };
 }

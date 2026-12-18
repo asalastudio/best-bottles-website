@@ -56,7 +56,7 @@ export default function OrderPad({
     saveLines: (draftId: string, lines: Array<{ sku: string; quantity: number }>) => Promise<SaveResult>;
     searchProducts: (term: string) => Promise<PadSearchHit[]>;
 }) {
-    const [lines, setLines] = useState<PadLine[]>(initialLines);
+    const lines = initialLines;
     const [sku, setSku] = useState("");
     const [qty, setQty] = useState("1");
     const [bulk, setBulk] = useState("");
@@ -95,31 +95,28 @@ export default function OrderPad({
     const total = lines.reduce((sum, l) => sum + (l.unitPrice ?? 0) * l.quantity, 0);
 
     const commit = (next: Array<{ sku: string; quantity: number }>) => {
+        if (next.some(({ quantity }) => !Number.isSafeInteger(quantity) || quantity < 1)) {
+            setProblems(["Enter a positive whole number for each quantity."]);
+            return;
+        }
         setProblems([]);
         startTransition(async () => {
-            const result = await saveLines(draftId, next);
-            if (result.rejected.length > 0) {
-                setProblems(result.rejected.map((r) =>
-                    r.reason === "unknown_sku"
-                        ? `${r.sku} — we don't recognise that SKU`
-                        : `${r.sku} — no published price, ask your account manager`,
-                ));
+            try {
+                const result = await saveLines(draftId, next);
+                if (result.rejected.length) {
+                    setProblems(["No changes saved. Check these items and try again.", ...result.rejected.map((r) =>
+                        r.reason === "unknown_sku"
+                            ? `${r.sku} is not a recognized SKU.`
+                            : r.reason === "invalid_quantity"
+                              ? `${r.sku} needs a positive whole quantity.`
+                              : `${r.sku} has no published price. Ask your account manager.`,
+                    )]);
+                    return;
+                }
+                window.location.reload();
+            } catch {
+                setProblems(["We couldn't confirm the save. Check your order before retrying."]);
             }
-            // The server is the authority on what a line costs, so re-read from
-            // its answer rather than trusting the optimistic local copy.
-            const accepted = next.filter((n) =>
-                !result.rejected.some((r) => r.sku.toLowerCase() === n.sku.toLowerCase()));
-            setLines((prev) => {
-                const bySku = new Map(prev.map((l) => [l.sku.toLowerCase(), l]));
-                return accepted.map((a) => {
-                    const existing = bySku.get(a.sku.toLowerCase());
-                    return existing
-                        ? { ...existing, quantity: a.quantity }
-                        : { sku: a.sku, description: "Resolving…", quantity: a.quantity };
-                });
-            });
-            // Pull the authoritative descriptions and prices back.
-            if (accepted.length > 0) window.location.reload();
         });
     };
 
@@ -127,41 +124,41 @@ export default function OrderPad({
 
     const addOne = () => {
         const trimmed = sku.trim();
-        const quantity = Math.max(1, Math.floor(Number(qty) || 1));
+        const quantity = Number(qty);
         if (!trimmed) return;
         const existing = currentAsInput();
         const match = existing.find((l) => l.sku.toLowerCase() === trimmed.toLowerCase());
         const next = match
             ? existing.map((l) => (l === match ? { ...l, quantity: l.quantity + quantity } : l))
             : [...existing, { sku: trimmed, quantity }];
-        setSku("");
-        setQty("1");
-        setHits([]);
         commit(next);
     };
 
     const addHit = (hit: PadSearchHit) => {
-        const quantity = Math.max(1, Math.floor(Number(qty) || 1));
+        const quantity = Number(qty);
         const existing = currentAsInput();
         const match = existing.find((l) => l.sku.toLowerCase() === hit.sku.toLowerCase());
         const next = match
             ? existing.map((l) => (l === match ? { ...l, quantity: l.quantity + quantity } : l))
             : [...existing, { sku: hit.sku, quantity }];
-        setSku("");
-        setQty("1");
-        setHits([]);
         commit(next);
     };
 
     const addBulk = () => {
         // "SKU, qty" per line — the shape people already keep in a spreadsheet.
-        const parsed = bulk.split("\n").map((row) => {
-            const [rawSku, rawQty] = row.split(/[,\t]/);
-            const s = (rawSku ?? "").trim();
-            const q = Math.max(1, Math.floor(Number((rawQty ?? "1").trim()) || 1));
-            return s ? { sku: s, quantity: q } : null;
-        }).filter((row): row is { sku: string; quantity: number } => row !== null);
-        if (parsed.length === 0) return;
+        const parsed = [];
+        for (const [index, row] of bulk.split("\n").entries()) {
+            if (!row.trim()) continue;
+            const fields = row.split(/[,\t]/).map((field) => field.trim());
+            const [sku, rawQty] = fields;
+            const quantity = Number(rawQty);
+            if (fields.length !== 2 || !sku || !/^\d+$/.test(rawQty) || !Number.isSafeInteger(quantity) || quantity < 1) {
+                setProblems([`Check row ${index + 1}. Enter a SKU and a positive whole quantity, separated by a comma or tab.`]);
+                return;
+            }
+            parsed.push({ sku, quantity });
+        }
+        if (!parsed.length) return;
 
         const merged = [...currentAsInput()];
         for (const row of parsed) {
@@ -169,13 +166,11 @@ export default function OrderPad({
             if (match) match.quantity += row.quantity;
             else merged.push(row);
         }
-        setBulk("");
-        setShowBulk(false);
         commit(merged);
     };
 
     const setQuantity = (target: PadLine, quantity: number) => {
-        if (quantity < 1) return;
+
         commit(currentAsInput().map((l) =>
             l.sku.toLowerCase() === target.sku.toLowerCase() ? { ...l, quantity } : l));
     };
@@ -291,7 +286,7 @@ export default function OrderPad({
             )}
 
             {problems.length > 0 && (
-                <div className="px-5 py-3 border-b border-neutral-200 bg-amber-50">
+                <div role="alert" className="px-5 py-3 border-b border-neutral-200 bg-amber-50">
                     {problems.map((p) => (
                         <p key={p} className="font-sans text-[12.5px] text-amber-800">{p}</p>
                     ))}
@@ -339,7 +334,8 @@ export default function OrderPad({
                                     inputMode="numeric"
                                     disabled={pending}
                                     onBlur={(e) => {
-                                        const next = Math.max(1, Math.floor(Number(e.target.value) || 1));
+                                        const next = Number(e.target.value);
+                                        e.target.value = String(line.quantity);
                                         if (next !== line.quantity) setQuantity(line, next);
                                     }}
                                     className="w-full h-8 px-2 font-sans text-[13px] tabular-nums rounded-md border border-neutral-200 bg-white text-neutral-900 outline-none focus:border-neutral-500"

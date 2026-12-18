@@ -99,7 +99,6 @@ export { Flask as FlaskConical } from "@phosphor-icons/react";
 export { Medal as Award } from "@phosphor-icons/react";
 export { Lightning as Zap } from "@phosphor-icons/react";
 export { Sparkle as Sparkles } from "@phosphor-icons/react";
-export { ArrowSquareOut as ExternalLink } from "@phosphor-icons/react";
 export { CaretRight as ChevronRight } from "@phosphor-icons/react";
 export { CaretDown as ChevronDown } from "@phosphor-icons/react";
 export { CaretUp as ChevronUp } from "@phosphor-icons/react";

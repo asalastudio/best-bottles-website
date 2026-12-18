@@ -244,9 +244,11 @@ export async function saveDraftLinesAction(
     lines: Array<{ sku: string; quantity: number }>,
 ) {
     const result = await setDraftLinesForViewer(draftId, lines);
-    revalidatePath(`/portal/drafts/${draftId}`);
-    revalidatePath("/portal/drafts");
-    revalidatePath("/portal");
+    if (!result.rejected.length) {
+        revalidatePath(`/portal/drafts/${draftId}`);
+        revalidatePath("/portal/drafts");
+        revalidatePath("/portal");
+    }
     return {
         rejected: result.rejected.map((r) => ({
             sku: "sku" in r ? r.sku : "",
@@ -279,8 +281,10 @@ export async function addToOrderAction(input: {
         return {
             ok: false,
             message:
-                result.reason === "no_price"
-                    ? "No published price — ask your account manager."
+                result.reason === "invalid_quantity"
+                    ? "Enter a positive whole number."
+                    : result.reason === "no_price"
+                    ? "No published price. Ask your account manager."
                     : result.reason === "draft_closed"
                       ? "That order has already been sent."
                       : "We don't recognise that SKU.",
