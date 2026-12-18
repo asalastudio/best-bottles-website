@@ -5,10 +5,7 @@ import { PortalTag, StatCard, PortalButton } from "@/components/portal/ui";
 import { getPortalDashboardData } from "@/lib/portal/server";
 import { createDraftAction } from "./actions";
 
-function formatCurrency(value: number | null | undefined) {
-    if (typeof value !== "number") return "—";
-    return value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-}
+import { formatCurrency } from "@/lib/portal/currency";
 
 function formatDate(value: number) {
     return new Date(value).toLocaleDateString("en-US", {

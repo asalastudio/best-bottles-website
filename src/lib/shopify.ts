@@ -30,6 +30,7 @@ export interface CheckoutLineItem {
     quantity: number;
     /** Catalog SKU, written onto Storefront Cart lines when present. */
     sku?: string;
+    unitPrice?: number;
 }
 
 export function variantMerchandiseId(variantId: string): string {
@@ -54,7 +55,9 @@ interface StorefrontGqlResult<T> {
 
 interface CartCreatePayload {
     cartCreate: {
+        warnings: {message:string}[];
         cart: {
+            lines:{nodes:{quantity:number; merchandise:{id:string};cost:{totalAmount:{amount:string;currencyCode:string}}}[]};
             id: string;
             checkoutUrl: string;
         } | null;
@@ -76,9 +79,7 @@ async function storefrontGraphQL<T>(
             "NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN is not set — cannot call the Shopify Storefront API.",
         );
     }
-    if (!token) {
-        throw new Error("SHOPIFY_STOREFRONT_TOKEN is not set — cannot create a Storefront cart.");
-    }
+
 
     const res = await fetch(
         `https://${domain}/api/${API_VERSION}/graphql.json`,
@@ -86,7 +87,7 @@ async function storefrontGraphQL<T>(
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
-                "X-Shopify-Storefront-Access-Token": token,
+                ...(token?{"X-Shopify-Storefront-Access-Token": token}:{}),
             },
             body: JSON.stringify({ query, variables }),
         },
@@ -111,13 +112,12 @@ async function storefrontGraphQL<T>(
 
 /**
  * Plus / headless checkout handoff. Creates a real Shopify Cart and returns
- * its hosted checkout URL. Returns null when the Storefront token is missing
- * or Shopify refuses the cart so callers can fall back to a permalink.
+ * its hosted checkout URL. Use tokenless Storefront access when no token is configured.
+ * Returns null if Shopify refuses or changes the cart. Callers must preserve the pending cart.
  */
 export async function createStorefrontCartCheckout(
     items: CheckoutLineItem[],
 ): Promise<StorefrontCartCheckout | null> {
-    const token = getStorefrontAccessToken();
     const domain = getShopifyDomain();
     const lines = items.filter((item) => {
         const variantId = normalizeShopifyVariantId(item.variantId);
@@ -125,13 +125,14 @@ export async function createStorefrontCartCheckout(
             && Number.isSafeInteger(item.quantity)
             && item.quantity > 0;
     });
-    if (!token || !domain || lines.length === 0) return null;
+    if (!domain || lines.length === 0 || lines.length!==items.length || lines.some(l=>!(Number(l.unitPrice)>0))) return null;
 
     try {
         const data = await storefrontGraphQL<CartCreatePayload>(
             `mutation CartCreate($input: CartInput!) {
                 cartCreate(input: $input) {
-                    cart { id checkoutUrl }
+                    warnings { message }
+                    cart { id checkoutUrl lines(first:100){ nodes { quantity merchandise { ... on ProductVariant { id } } cost { totalAmount { amount currencyCode } } } } }
                     userErrors { field message }
                 }
             }`,
@@ -166,6 +167,21 @@ export async function createStorefrontCartCheckout(
 
         const cart = data.cartCreate.cart;
         if (!cart?.id || !cart.checkoutUrl) return null;
+        if (
+            data.cartCreate.warnings?.length ||
+            cart.lines?.nodes.length !== items.length ||
+            !items.every((item) =>
+                cart.lines.nodes.some(
+                    (line) =>
+                        line.merchandise.id === variantMerchandiseId(item.variantId) &&
+                        line.quantity === item.quantity &&
+                        line.cost.totalAmount.currencyCode === "USD" &&
+                        Math.round(Number(line.cost.totalAmount.amount) * 100) ===
+                            Math.round(Number(item.unitPrice) * 100) * item.quantity,
+                ),
+            )
+        )
+            return null;
         return { cartId: cart.id, checkoutUrl: cart.checkoutUrl };
     } catch (err) {
         console.error("[Shopify] Storefront cartCreate failed:", err);
@@ -190,10 +206,7 @@ export async function resolveAnonymousCheckoutUrl(
             cartId: storefront.cartId,
         };
     }
-    return {
-        checkoutUrl: buildCheckoutUrl(items),
-        checkoutMode: "anonymous",
-    };
+    throw new Error("Shopify could not verify the full cart.");
 }
 
 export function buildCheckoutUrl(items: CheckoutLineItem[]): string {
@@ -280,6 +293,7 @@ export interface ResolvedVariant {
 }
 
 export interface CheckoutVariantState {
+    productId?:string;
     variantId: string;
     sku: string;
     available: boolean;
@@ -331,6 +345,7 @@ export async function resolveCheckoutVariantsByIds(
             inventoryPolicy?: string | null;
             inventoryItem?: { tracked?: boolean | null } | null;
             product: {
+                id:string;
                 status: string;
                 publishedAt: string | null;
             };
@@ -346,7 +361,7 @@ export async function resolveCheckoutVariantsByIds(
                     inventoryQuantity
                     inventoryPolicy
                     inventoryItem { tracked }
-                    product { status publishedAt }
+                    product { id status publishedAt }
                 }
             }
         }`,
@@ -360,6 +375,7 @@ export async function resolveCheckoutVariantsByIds(
         const maxOrderableQuantity = computeMaxOrderableQuantity(node);
         return [{
             variantId: numericId(node.id),
+            productId: node.product.id?.split("/").pop(),
             sku: node.sku,
             price: node.price,
             available:

@@ -1,3 +1,4 @@
+import {blockedVariant, fixtureProduct} from "./lib/checkoutPolicy";
 import { mutation } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -116,12 +117,17 @@ export const syncProduct = mutation({
         const groupIds = new Set<string>();
 
         for (const variant of args.variants) {
-            if (!variant.sku) continue;
+            if (!variant.sku || blockedVariant(String(variant.shopifyVariantId)) || String(args.shopifyProductId) === fixtureProduct) continue;
 
             const existing =
                 (await ctx.db.query("products").withIndex("by_graceSku", (q) => q.eq("graceSku", variant.sku)).first()) ??
                 (await ctx.db.query("products").withIndex("by_websiteSku", (q) => q.eq("websiteSku", variant.sku)).first());
 
+            if (existing?.shopifyVariantId && existing.shopifyVariantId.split("/").pop() !== String(variant.shopifyVariantId)) {
+                // Do not let an out-of-order event reassign an existing commercial identity.
+                uncataloguedSkus.push(variant.sku);
+                continue;
+            }
             if (!existing) {
                 // A Shopify variant the catalogue never listed is not a product. It is
                 // reported, never inserted: a row with no family, neck or fitment is a

@@ -25,7 +25,7 @@ export const PORTAL_NAV: PortalNavSection[] = [
         items: [
             { href: "/portal/grace", label: "Projects", id: "grace-projects" },
             { href: "/portal/sessions", label: "Sessions", id: "grace" },
-            { href: "/grace-workspace", label: "Open Workspace ↗", id: "grace-open", external: true },
+            { href: "/grace-workspace", label: "Open Workspace", id: "grace-open", external: true },
         ],
     },
     {

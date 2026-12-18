@@ -175,6 +175,7 @@ export default function CatalogLineItems({
 
     const runSearch = (next: string) => {
         const params = new URLSearchParams(searchParams.toString());
+        params.delete("page");
         if (next.trim()) params.set("q", next.trim());
         else params.delete("q");
         startTransition(() => router.push(`/portal/catalog${params.toString() ? `?${params}` : ""}`));

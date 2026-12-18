@@ -5,10 +5,7 @@ import { PageHeader, PortalButton, PortalTag } from "@/components/portal/ui";
 import { getPortalOrdersData } from "@/lib/portal/server";
 import { reorderToDraftAction } from "../actions";
 
-function formatCurrency(value: number | null | undefined) {
-    if (typeof value !== "number") return "—";
-    return value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-}
+import { formatCurrency } from "@/lib/portal/currency";
 
 function formatDate(value: number) {
     return new Date(value).toLocaleDateString("en-US", {
@@ -109,7 +106,7 @@ export default async function PortalOrders() {
                                         rel="noopener noreferrer"
                                         className="font-sans text-[13px] text-neutral-900 underline underline-offset-2"
                                     >
-                                        {order.shipments[0].carrier ?? "Track"} ↗
+                                        {order.shipments[0].carrier ?? "Track"}
                                     </a>
                                 ) : order.trackingNumber ? (
                                     <p className="font-mono text-[11.5px] text-neutral-500 truncate" title={order.trackingNumber}>

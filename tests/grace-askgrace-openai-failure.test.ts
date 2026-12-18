@@ -2,6 +2,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MODEL_TEXT } from "../convex/graceToolDefs";
 import schema from "../convex/schema";
 import { api } from "../convex/_generated/api";
 import {
@@ -28,7 +29,7 @@ function completion(content: string) {
         id: "chatcmpl-test",
         object: "chat.completion",
         created: 1,
-        model: "gpt-5",
+        model: MODEL_TEXT,
         choices: [{ index: 0, finish_reason: "stop", logprobs: null, message: { role: "assistant", content, refusal: null } }],
         usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
     }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -94,7 +95,7 @@ describe("askGraceReply when OpenAI fails", () => {
                 status: 429,
                 openaiCode: "insufficient_quota",
                 type: "insufficient_quota",
-                model: "gpt-5",
+                model: MODEL_TEXT,
                 attempts: 1,
             },
         });
@@ -108,7 +109,7 @@ describe("askGraceReply when OpenAI fails", () => {
             status: 429,
             code: "insufficient_quota",
             type: "insufficient_quota",
-            model: "gpt-5",
+            model: MODEL_TEXT,
             attempts: 1,
         });
         const everythingLogged = JSON.stringify(errorLog.mock.calls);

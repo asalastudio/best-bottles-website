@@ -150,7 +150,7 @@ export default async function PortalOrderDetail({
                                                 <span>{pkg.carrier} {pkg.trackingNumber}</span>
                                                 {pkg.trackingUrl && /^https?:\/\//i.test(pkg.trackingUrl) && (
                                                     <a href={pkg.trackingUrl} target="_blank" rel="noopener noreferrer" className="ml-3 underline underline-offset-2">
-                                                        Track package ↗
+                                                        Track package
                                                     </a>
                                                 )}
                                             </div>

@@ -2,7 +2,7 @@
 
 import { Suspense, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { ClerkProvider } from "@clerk/nextjs";
+import { ClerkProvider,useAuth } from "@clerk/nextjs";
 import ConvexClientProvider from "@/components/ConvexClientProvider";
 import { CartProvider } from "@/components/CartProvider";
 import { RegionProvider } from "@/components/RegionProvider";
@@ -30,6 +30,12 @@ type AppProvidersProps = {
     initialMarketCode?: string | null;
 };
 
+function ScopedCart({children}:{children:ReactNode}){
+    const {isLoaded,userId,orgId}=useAuth();
+    const scope=!isLoaded?"bb-loading":userId?"bb-grace-cart-v2:"+userId+":"+(orgId??"personal"):"bb-grace-cart-v2";
+    return <CartProvider key={scope} scope={scope}>{children}</CartProvider>;
+}
+
 function ProviderContent({
     children,
     withClerk,
@@ -41,10 +47,11 @@ function ProviderContent({
     megaMenuPanels: MegaMenuPanelsData | null | undefined;
     initialMarketCode?: string | null;
 }) {
+    const Cart=withClerk?ScopedCart:CartProvider;
     return (
         <RegionProvider initialMarketCode={initialMarketCode}>
         <ConvexClientProvider withClerk={withClerk}>
-            <CartProvider>
+            <Cart>
                 <Suspense
                     fallback={
                         <div className="min-h-screen bg-bone flex items-center justify-center">
@@ -64,7 +71,7 @@ function ProviderContent({
                 </Suspense>
                 <AnalyticsProvider withClerk={withClerk} />
                 <GoogleAnalytics />
-            </CartProvider>
+            </Cart>
         </ConvexClientProvider>
         </RegionProvider>
     );

@@ -1,12 +1,3 @@
-/**
- * Wholesale checkout fallback.
- *
- * The governing rule of this whole feature is that nothing about tax status may
- * block a purchase. Every failure below must degrade to the anonymous cart — the
- * buyer pays tax they might have avoided, which is recoverable; a broken
- * checkout is not.
- */
-
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -72,29 +63,29 @@ describe("resolveWholesaleCheckoutUrl", () => {
         expect(createWholesaleDraftOrder).not.toHaveBeenCalled();
     });
 
-    it("falls back when the account has no Shopify customer", async () => {
+    it("blocks when the account has no Shopify customer", async () => {
         ensurePortalShopifyCustomer.mockResolvedValue({
             status: "unavailable",
             reason: "no_billing_email",
         });
-        expect(await resolveWholesaleCheckoutUrl(ITEMS)).toBeNull();
+        await expect(resolveWholesaleCheckoutUrl(ITEMS)).rejects.toThrow();
     });
 
-    it("falls back when the write scope is missing", async () => {
+    it("blocks when the write scope is missing", async () => {
         ensurePortalShopifyCustomer.mockResolvedValue({
             status: "unavailable",
             reason: "shopify_scope_missing",
         });
-        expect(await resolveWholesaleCheckoutUrl(ITEMS)).toBeNull();
+        await expect(resolveWholesaleCheckoutUrl(ITEMS)).rejects.toThrow();
     });
 
-    it("falls back when Shopify rejects the draft order", async () => {
+    it("blocks when Shopify rejects the draft order", async () => {
         createWholesaleDraftOrder.mockRejectedValue(new Error("Variant is unavailable"));
-        expect(await resolveWholesaleCheckoutUrl(ITEMS)).toBeNull();
+        await expect(resolveWholesaleCheckoutUrl(ITEMS)).rejects.toThrow();
     });
 
-    it("falls back when identity resolution throws outright", async () => {
+    it("blocks when identity resolution throws outright", async () => {
         ensurePortalShopifyCustomer.mockRejectedValue(new Error("ECONNRESET"));
-        expect(await resolveWholesaleCheckoutUrl(ITEMS)).toBeNull();
+        await expect(resolveWholesaleCheckoutUrl(ITEMS)).rejects.toThrow();
     });
 });

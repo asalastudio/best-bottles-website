@@ -31,7 +31,7 @@ export default async function PortalGraceSessions() {
                     href="/grace-workspace"
                     className="inline-flex h-11 min-h-11 items-center justify-center px-3 text-[13px] font-sans font-medium rounded-md bg-neutral-900 text-white hover:bg-neutral-800 transition-colors lg:h-8 lg:min-h-8"
                 >
-                    Open Grace Workspace ↗
+                    Open Grace Workspace
                 </Link>
             </PageHeader>
 
@@ -73,7 +73,7 @@ export default async function PortalGraceSessions() {
                                 {formatWhen(session.lastMessageAt)}
                             </p>
                             <p data-label="Messages" className="font-sans text-[12px] text-neutral-400 text-right tabular-nums">
-                                {session.messageCount} msgs
+                                {session.messageCount} {session.messageCount === 1 ? "message" : "messages"}
                             </p>
                         </Link>
                     ))}

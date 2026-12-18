@@ -1115,3 +1115,148 @@ export const getTeamHubQueues = serverQuery({
         };
     },
 });
+
+// The idempotency claim precedes any external cart or invoice creation.
+// An unknown result deliberately stays claimed until reconciled.
+export const claimCheckout = mutation({
+    args: {
+        writeToken: v.string(),
+        key: v.string(),
+        owner: v.string(),
+        fingerprint: v.string(),
+        lines: v.array(v.object({ variantId: v.string(), quantity: v.number(), cents: v.number() })),
+    },
+    handler: async (ctx, { writeToken, ...input }) => {
+        verifyWriteToken(writeToken);
+        const existing = await ctx.db
+            .query("checkoutAttempts")
+            .withIndex("by_key", (q) => q.eq("key", input.key))
+            .unique();
+        if (existing) {
+            if (existing.owner !== input.owner || existing.fingerprint !== input.fingerprint)
+                throw Error("checkout_changed");
+            return {
+                created: false,
+                url: existing.url,
+                name: existing.name,
+                reference: existing.reference,
+                confirmed: !!existing.order,
+            };
+        }
+        const claimId = await ctx.db.insert("checkoutAttempts", input);
+        return { created: true, claimId };
+    },
+});
+// Only the caller that failed before returning a retail checkout URL can
+// release its own claim. A delayed retry must never erase a newer attempt.
+export const releaseUnissuedCart = mutation({
+    args: { writeToken: v.string(), claimId: v.id("checkoutAttempts"), owner: v.string() },
+    handler: async (ctx, { writeToken, claimId, owner }) => {
+        verifyWriteToken(writeToken);
+        const row = await ctx.db.get(claimId);
+        if (!row || row.owner !== owner || row.reference || row.url || row.order) return false;
+        await ctx.db.delete(claimId);
+        return true;
+    },
+});
+
+export const recordCheckout = mutation({
+    args: {
+        writeToken: v.string(),
+        key: v.string(),
+        reference: v.string(),
+        url: v.string(),
+        name: v.optional(v.string()),
+    },
+    handler: async (ctx, { writeToken, key, ...result }) => {
+        verifyWriteToken(writeToken);
+        const attempt = await ctx.db
+            .query("checkoutAttempts")
+            .withIndex("by_key", (q) => q.eq("key", key))
+            .unique();
+        if (!attempt || (attempt.reference && attempt.reference !== result.reference)) throw Error("checkout_conflict");
+        await ctx.db.patch(attempt._id, result);
+    },
+});
+export const checkoutReceipt = serverQuery({
+    args: { key: v.string(), owner: v.string() },
+    handler: async (ctx, { key, owner }) => {
+        const a = await ctx.db
+            .query("checkoutAttempts")
+            .withIndex("by_key", (q) => q.eq("key", key))
+            .unique();
+        return a?.owner === owner && a.order ? a.lines : null;
+    },
+});
+export const confirmCheckout = mutation({
+    args: {
+        writeToken: v.string(),
+        reference: v.string(),
+        order: v.string(),
+        currency: v.string(),
+        lines: v.array(v.object({ variantId: v.string(), quantity: v.number(), cents: v.number() })),
+    },
+    handler: async (ctx, args) => {
+        verifyWriteToken(args.writeToken);
+        const a = await ctx.db
+            .query("checkoutAttempts")
+            .withIndex("by_reference", (q) => q.eq("reference", args.reference))
+            .unique();
+        if (!a || a.order || args.currency !== "USD") return;
+        const used = await ctx.db
+            .query("checkoutAttempts")
+            .withIndex("by_order", (q) => q.eq("order", args.order))
+            .first();
+        if (used || args.lines.length !== a.lines.length) return;
+        if (
+            !a.lines.every((l) =>
+                args.lines.some((r) => r.variantId === l.variantId && r.quantity === l.quantity && r.cents === l.cents),
+            )
+        )
+            return;
+        await ctx.db.patch(a._id, { order: args.order });
+    },
+});
+
+export const checkoutCatalog = serverQuery({
+    args: { ids: v.array(v.string()) },
+    handler: async (ctx, { ids }) =>
+        Promise.all(
+            ids.map(async (id) => {
+                const hits = await ctx.db
+                    .query("products")
+                    .withIndex("by_shopifyVariantId", (q) =>
+                        q.eq("shopifyVariantId", "gid://shopify/ProductVariant/" + id),
+                    )
+                    .take(2);
+                if (hits.length !== 1) return null;
+                const p = hits[0];
+                const group = p.productGroupId ? await ctx.db.get(p.productGroupId) : null;
+                return {
+                    slug: group?.slug,
+                    color: p.color,
+                    graceSku: p.graceSku,
+                    websiteSku: p.websiteSku,
+                    category: p.category,
+                    parent: group?.shopifyProductId,
+                    stockStatus: p.stockStatus,
+                    shopifySellable: p.shopifySellable,
+                    webPrice1pc: p.webPrice1pc,
+                    webPrice10pc: p.webPrice10pc,
+                    webPrice12pc: p.webPrice12pc,
+                    priceTiers: p.priceTiers,
+                };
+            }),
+        ),
+});
+
+export const checkoutReference = serverQuery({
+    args: { key: v.string() },
+    handler: async (ctx, { key }) =>
+        (
+            await ctx.db
+                .query("checkoutAttempts")
+                .withIndex("by_key", (q) => q.eq("key", key))
+                .unique()
+        )?.reference ?? null,
+});

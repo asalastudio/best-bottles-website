@@ -14,7 +14,7 @@ let root: Root;
 let container: HTMLDivElement;
 function Harness() { const [open, setOpen] = useState(false); return <CartProvider><WorkspaceCart open={open} onOpenChange={setOpen} /></CartProvider>; }
 function button(label: string) { return [...document.querySelectorAll<HTMLButtonElement>("button")].find(el => el.getAttribute("aria-label") === label || el.textContent?.trim() === label)!; }
-function stored(): CartItem[] { return JSON.parse(localStorage.getItem("bb-grace-cart") ?? "[]"); }
+function stored(): CartItem[] { return JSON.parse(localStorage.getItem("bb-grace-cart-v2") ?? "{}").items; }
 async function openCart(items: CartItem[] = [bottle]) {
     localStorage.setItem("bb-grace-cart", JSON.stringify(items));
     await act(async () => root.render(<Harness />));

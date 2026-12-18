@@ -145,6 +145,27 @@ const click = async (selector: string) => {
 };
 
 describe("redesigned product page", () => {
+    it("adds the tall reducer SKU and price when both caps have the same imported finish", async () => {
+        const { default: PdpRedesignPage } = await import("@/components/pdp/PdpRedesignPage");
+        const slug = "slim-30ml-clear-18-415-reducer";
+        const variants = ["GBSlm30RdcrMtSl", "GBSlm30RdcrMtSlTall"].map((websiteSku, index) => variant({
+            websiteSku, graceSku: `SLIM-${index}`, applicator: "Reducer", capStyle: "Screw Cap",
+            capColor: "Matte Silver", shopifyVariantId: `gid://shopify/ProductVariant/${index + 1}`,
+            webPrice1pc: index ? 1.25 : 0.85, priceTiers: null,
+        }));
+        root = createRoot(container);
+        await act(async () => root.render(createElement(PdpRedesignPage, {
+            ...payload, slug, variants, siblings: [], kitsBySku: {},
+            group: { ...payload.group, slug, primaryWebsiteSku: variants[0].websiteSku },
+        })));
+        await click('[data-testid="pdp-cap-rail"] [data-cap-id="matte-silver-tall"]');
+        await click('[data-testid="pdp-add"]');
+        expect(cart.items[0]).toMatchObject({
+            websiteSku: "GBSlm30RdcrMtSlTall", graceSku: "SLIM-1", capColor: "Matte Silver Tall",
+            shopifyVariantId: "gid://shopify/ProductVariant/2", unitPrice: 1.25,
+        });
+    });
+
     it.each(["Vintage Bulb Sprayer", "Vintage Bulb Sprayer with Tassel"])("keeps %s assembled when swapping finish colors", async (applicator) => {
         const { default: PdpRedesignPage } = await import("@/components/pdp/PdpRedesignPage");
         const variants = VARIANTS.slice(0, 2).map(item => ({ ...item, applicator }));

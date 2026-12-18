@@ -81,9 +81,8 @@ describe("Shopify sync foundation contract", () => {
         const cart = read("src/components/CartProvider.tsx");
 
         expect(cart).toContain("shopifyVariantId: i.shopifyVariantId");
-        expect(route).toContain("normalizeShopifyVariantId(item.shopifyVariantId)");
-        expect(route).toContain("resolveCheckoutVariantsByIds");
-        expect(route).toContain("const directCheckoutItems = matchingDirectItems.flatMap");
-        expect(route).toContain("const fallbackItems = requestedItems.filter((item) => !matchingDirectItems.includes(item))");
+        expect(route).toContain("reviewLines");
+        expect(route).not.toContain("resolveVariantsBySkus");
+        expect(route).not.toContain("clampQty");
     });
 });

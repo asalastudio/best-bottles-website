@@ -1,4 +1,6 @@
 import "server-only";
+import {claim,record,sign} from "../checkout/attempt";
+import {reviewLines,validLines} from "../checkout/review";
 
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -30,7 +32,7 @@ export type ResolvedDraftLine = {
 
 export type LineResolution =
     | { ok: true; line: ResolvedDraftLine }
-    | { ok: false; sku: string; reason: "unknown_sku" | "no_price" };
+    | { ok: false; sku: string; reason: "unknown_sku" | "no_price" | "invalid_quantity" };
 
 /** Shopify wants the numeric id; Convex stores the full gid. */
 function numericVariantId(gid: string | null | undefined): string | undefined {
@@ -46,7 +48,10 @@ export async function resolveDraftLines(
 
     return await Promise.all(inputs.map(async (input): Promise<LineResolution> => {
         const sku = input.sku.trim();
-        const quantity = Math.max(1, Math.floor(input.quantity));
+        const quantity = input.quantity;
+        if (!Number.isSafeInteger(quantity) || quantity < 1) {
+            return { ok: false, sku, reason: "invalid_quantity" };
+        }
 
         const hit = await convex.query(api.products.lookupSku, { sku });
         if (!hit?.product) return { ok: false, sku, reason: "unknown_sku" };
@@ -82,6 +87,9 @@ export async function setDraftLinesForViewer(
 ): Promise<{ rejected: LineResolution[]; lineCount: number; totalAmount: number }> {
     const viewer = await requirePortalViewer();
     const resolutions = await resolveDraftLines(inputs);
+    // This mutation replaces the entire draft. Never save a partial replacement.
+    const rejected = resolutions.filter((r) => !r.ok);
+    if (rejected.length) return { rejected, lineCount: 0, totalAmount: 0 };
     const accepted = resolutions.flatMap((r) => (r.ok ? [r.line] : []));
 
     const result = await getPortalConvex().mutation(api.portal.setDraftLineItems, {
@@ -92,7 +100,7 @@ export async function setDraftLinesForViewer(
     });
 
     return {
-        rejected: resolutions.filter((r) => !r.ok),
+        rejected,
         lineCount: result.lineCount,
         totalAmount: result.totalAmount,
     };
@@ -169,21 +177,37 @@ export async function submitDraftForViewer(draftId: string): Promise<SubmitDraft
     });
 
     try {
-        const shopifyDraft = await createWholesaleDraftOrder({
-            customerId: identity.shopifyCustomerId,
-            lines: draft.lineItems.map((line) => ({
-                variantId: line.shopifyVariantId as string,
-                quantity: line.quantity,
-                unitPrice: line.unitPrice,
-            })),
-            accountNumber: account?.accountNumber,
-            companyName: account?.companyName,
-            shippingAddress: toShopifyMailingAddress(addresses.shippingAddress),
-            billingAddress: addresses.billingAddress
-                ? toShopifyMailingAddress(addresses.billingAddress)
-                : undefined,
-        });
+        if(!account)return {ok:false,error:"Verify your wholesale account before submitting."};
+        const request = draft.lineItems;
+        if (!validLines(request)) return { ok: false, error: "Refresh your saved lines before submitting." };
+        const lines = await reviewLines(request, true);
+        if (lines.some((l, i) => l.reason || l.cents !== Math.round(Number(request[i].unitPrice) * 100)))
+            return { ok: false, error: "Prices or availability changed. Review and save your lines again." };
+        const owner = sign(viewer.clerkOrgId),
+            key = sign(["pad", owner, draftId]);
+        const previous = await claim(key, owner, lines);
+        if (!previous.created && (!previous.reference || !previous.name))
+            return { ok: false, error: "Submission pending verification. Please contact the team." };
+        const shopifyDraft = !previous.created
+            ? { draftOrderId: previous.reference!, name: previous.name! }
+            : await createWholesaleDraftOrder({
+                  attempt: key,
+                  customerId: identity.shopifyCustomerId,
+                  lines: draft.lineItems.map((line) => ({
+                      variantId: line.shopifyVariantId as string,
+                      quantity: line.quantity,
+                      unitPrice: line.unitPrice,
+                  })),
+                  accountNumber: account?.accountNumber,
+                  companyName: account?.companyName,
+                  shippingAddress: toShopifyMailingAddress(addresses.shippingAddress),
+                  billingAddress: addresses.billingAddress
+                      ? toShopifyMailingAddress(addresses.billingAddress)
+                      : undefined,
+              });
 
+        if ("invoiceUrl" in shopifyDraft)
+            await record(key, shopifyDraft.draftOrderId, String(shopifyDraft.invoiceUrl), shopifyDraft.name);
         await getPortalConvex().mutation(api.portal.markDraftSubmitted, {
             writeToken: getPortalConvexWriteToken(),
             clerkOrgId: viewer.clerkOrgId,
@@ -228,7 +252,7 @@ export async function searchProductsForViewer(term: string): Promise<PadSearchHi
 
 export type AddToDraftResult =
     | { ok: true; draftId: string; draftName: string; sku: string; quantity: number }
-    | { ok: false; reason: "unknown_sku" | "no_price" | "draft_closed" };
+    | { ok: false; reason: "unknown_sku" | "no_price" | "invalid_quantity" | "draft_closed" };
 
 /**
  * Add one SKU to an open draft from the catalogue.
@@ -254,7 +278,8 @@ export async function addSkuToOpenDraftForViewer(args: {
     const viewer = await requirePortalViewer();
     const convex = getPortalConvex();
     const sku = args.sku.trim();
-    const quantity = Math.max(1, Math.floor(args.quantity) || 1);
+    const quantity = args.quantity;
+    if (!Number.isSafeInteger(quantity) || quantity < 1) return { ok: false, reason: "invalid_quantity" };
     if (!sku) return { ok: false, reason: "unknown_sku" };
 
     // Resolve the SKU before touching a draft, so an unknown one does not
@@ -290,7 +315,9 @@ export async function addSkuToOpenDraftForViewer(args: {
     if (existing) existing.quantity += quantity;
     else merged.push({ sku, quantity });
 
-    await setDraftLinesForViewer(target._id, merged);
+    const saved = await setDraftLinesForViewer(target._id, merged);
+    const issue = saved.rejected[0];
+    if (issue && !issue.ok) return { ok: false, reason: issue.reason };
 
     return { ok: true, draftId: target._id, draftName: target.name, sku, quantity };
 }

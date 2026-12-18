@@ -125,10 +125,10 @@ export default function WorkspaceCart({ open, onOpenChange }: { open: boolean; o
                         <p role="status">{minimum.met ? <><Check size={15} /> Order minimum reached</> : <>Add <strong>{formatPrice(minimum.remaining)}</strong> to reach the {estimate ? "$50 USD" : formatPrice(ORDER_MINIMUM)} minimum</>}</p>
                         <progress aria-label="Progress toward the $50 order minimum" value={Math.min(minimum.subtotal, ORDER_MINIMUM)} max={ORDER_MINIMUM} />
                     </div>
-                    {blocked.length > 0 && <p className={styles.reviewNotice} role="status">{blocked.length} {blocked.length === 1 ? "product needs" : "products need"} review. Remove {blocked.length === 1 ? "it" : "them"} to continue, or <Link href="/contact">contact us</Link> for help.</p>}
+                    {blocked.length > 0 && <p className={styles.reviewNotice} role="status">{blocked.length} {blocked.length === 1 ? "product needs" : "products need"} review. <Link href="/cart">Review your cart</Link> to save unavailable products for later, or <Link href="/contact">contact us</Link> for help.</p>}
                     {checkoutError && <p className={styles.error} role="alert">{checkoutError}</p>}
                     <p className={styles.finePrint}>{estimate ? "Converted estimates. Checkout is in USD. " : ""}Shipping and tax calculated at checkout.</p>
-                    <button type="button" className={styles.primary} disabled={!canCheckout} onClick={() => void checkout()}><LockSimple size={17} />{isCheckingOut ? "Opening secure checkout…" : "Continue to checkout"}<ArrowRight size={17} /></button>
+                    <button type="button" className={styles.primary} disabled={!canCheckout} onClick={async () => { await checkout(); if (document.querySelector("dialog[open][data-checkout-review]")) onOpenChange(false); }}><LockSimple size={17} />{isCheckingOut ? "Opening secure checkout…" : "Continue to checkout"}<ArrowRight size={17} /></button>
                     <Dialog.Close asChild><button type="button" className={styles.keepShopping}>Keep shopping with Grace</button></Dialog.Close>
                 </footer>}
             </Dialog.Content>
