@@ -11,6 +11,7 @@ const TOKEN = "synthetic-server-token";
 const ORG = "org_victim";
 const OTHER = "org_other";
 const endpoints = [
+    "checkoutCatalog","checkoutReference","checkoutReceipt",
     "getShellData", "getAccountByOrg", "listPortalAccounts", "getAccountByShopifyCustomerId",
     "getDashboardData", "listOrdersByOrg", "getOrderForOrg", "listDraftsByOrg",
     "listGraceProjectsByOrg", "getGraceWorkspaceByOrg", "getDraftById", "getTeamHubQueues",
@@ -42,6 +43,9 @@ async function fixture(t: ReturnType<typeof convexTest>) {
 }
 
 function queryArgs(endpoint: typeof endpoints[number], draftId: Awaited<ReturnType<typeof fixture>>) {
+    if (endpoint === "checkoutCatalog") return {ids:[]};
+    if (endpoint === "checkoutReceipt") return {owner:"guest",key:"test"};
+    if (endpoint === "checkoutReference") return {key:"test"};
     if (endpoint === "listPortalAccounts" || endpoint === "getTeamHubQueues") return {};
     if (endpoint === "getAccountByShopifyCustomerId") return { shopifyCustomerId: `customer-${ORG}` };
     if (endpoint === "getDraftById") return { clerkOrgId: ORG, draftId };
@@ -92,4 +96,21 @@ describe("all portal reads require the trusted server", () => {
         const victim = await t.query(api.portal.listGraceProjectsByOrg, { ...scope, clerkOrgId: ORG });
         expect((await t.query(api.portal.getGraceWorkspaceByOrg, { ...scope, projectId: victim[0]._id })).activeProject).toBeNull();
     });
+});
+
+it("allows only one creation and consumes only an exact order once",async()=>{
+ const t=convexTest(schema,modules);
+ const scope={writeToken:TOKEN,owner:"guest",key:"attempt"};
+ const lines=[{variantId:"123",quantity:10,cents:550}];
+ const claim=()=>t.mutation(api.portal.claimCheckout,{...scope,lines,fingerprint:"abc"});
+ expect((await Promise.all([claim(),claim()])).filter(x=>x.created)).toHaveLength(1);
+ await t.mutation(api.portal.recordCheckout,{writeToken:TOKEN,key:"attempt",reference:"cart",url:"https://shop.example/checkout"});
+ const paid={writeToken:TOKEN,reference:"cart",order:"order1",currency:"USD",lines};
+ await t.mutation(api.portal.confirmCheckout,{...paid,lines:[{...lines[0],quantity:1}]});
+ expect(await t.query(api.portal.checkoutReceipt,scope)).toBeNull();
+ await t.mutation(api.portal.confirmCheckout,paid);
+ await t.mutation(api.portal.confirmCheckout,paid);
+ expect(await t.query(api.portal.checkoutReceipt,scope)).toEqual(lines);
+ expect(await t.query(api.portal.checkoutReceipt,{...scope,owner:"other"})).toBeNull();
+ expect((await claim()).confirmed).toBe(true);
 });

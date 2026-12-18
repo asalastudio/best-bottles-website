@@ -101,7 +101,7 @@ describe("checkout buying-path guardrails", () => {
         expect(auditScript).not.toContain("mutation(");
     });
 
-    it("carries stored Shopify variant IDs from cart to checkout before SKU fallback", () => {
+    it("carries stored Shopify variant IDs from cart to checkout without SKU fallback", () => {
         const cartProvider = readFileSync("src/components/CartProvider.tsx", "utf8");
         const route = readFileSync("src/app/api/shopify/resolve-variants/route.ts", "utf8");
 
@@ -110,10 +110,8 @@ describe("checkout buying-path guardrails", () => {
         // Sellability must veto a stale variant ID rather than the other way round.
         expect(cartProvider).toContain("shopifySellable === false");
         expect(cartProvider).toContain("item.checkoutEligible === false");
-        expect(route).toContain("normalizeShopifyVariantId(item.shopifyVariantId)");
-        expect(route).toContain("resolveCheckoutVariantsByIds");
-        expect(route).toContain("const directCheckoutItems = matchingDirectItems.flatMap");
-        expect(route).toContain("const fallbackItems = requestedItems.filter((item) => !matchingDirectItems.includes(item))");
-        expect(route).toContain("const checkoutItems = [...directCheckoutItems, ...resolvedCheckoutItems]");
+        expect(route).toContain("reviewLines");
+        expect(route).not.toContain("resolveVariantsBySkus");
+        expect(route).not.toContain("clampQty");
     });
 });

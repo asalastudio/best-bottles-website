@@ -261,6 +261,7 @@ describe("createStorefrontCartCheckout", () => {
                     cartCreate: {
                         cart: {
                             id: "gid://shopify/Cart/abc",
+                            lines:{nodes:[{quantity:12, merchandise:{id:"gid://shopify/ProductVariant/12345"},cost:{totalAmount:{currencyCode:"USD",amount:"12"}}}]},
                             checkoutUrl: "https://best-bottles.myshopify.com/cart/c/abc",
                         },
                         userErrors: [],
@@ -273,7 +274,7 @@ describe("createStorefrontCartCheckout", () => {
         ) as typeof fetch;
 
         const result = await createStorefrontCartCheckout([
-            { variantId: "12345", quantity: 12, sku: "GB-CYL-CLR-9ML" },
+            { variantId: "12345",unitPrice:1, quantity: 12, sku: "GB-CYL-CLR-9ML" },
         ]);
 
         expect(result).toEqual({
@@ -354,6 +355,7 @@ describe("resolveAnonymousCheckoutUrl", () => {
                     cartCreate: {
                         cart: {
                             id: "gid://shopify/Cart/xyz",
+                            lines:{nodes:[{quantity:1, merchandise:{id:"gid://shopify/ProductVariant/12345"},cost:{totalAmount:{currencyCode:"USD",amount:"1"}}}]},
                             checkoutUrl: "https://best-bottles.myshopify.com/checkouts/cn/xyz",
                         },
                         userErrors: [],
@@ -366,7 +368,7 @@ describe("resolveAnonymousCheckoutUrl", () => {
         ) as typeof fetch;
 
         await expect(resolveAnonymousCheckoutUrl([
-            { variantId: "12345", quantity: 1 },
+            { variantId: "12345", quantity: 1,unitPrice:1 },
         ])).resolves.toEqual({
             checkoutUrl: "https://best-bottles.myshopify.com/checkouts/cn/xyz",
             checkoutMode: "storefront",
@@ -374,16 +376,13 @@ describe("resolveAnonymousCheckoutUrl", () => {
         });
     });
 
-    it("falls back to a cart permalink when the Storefront token is missing", async () => {
+    it("blocks the unchecked permalink when the Storefront token is missing", async () => {
         delete process.env.SHOPIFY_STOREFRONT_TOKEN;
         global.fetch = vi.fn() as typeof fetch;
 
         await expect(resolveAnonymousCheckoutUrl([
             { variantId: "12345", quantity: 3 },
-        ])).resolves.toEqual({
-            checkoutUrl: "https://best-bottles.myshopify.com/cart/12345:3",
-            checkoutMode: "anonymous",
-        });
+        ])).rejects.toThrow("verify");
         expect(global.fetch).not.toHaveBeenCalled();
     });
 });

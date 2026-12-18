@@ -1,41 +1,129 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {NextRequest} from 'next/server';
-const mocks=vi.hoisted(()=>({ids:vi.fn(),skus:vi.fn(),checkout:vi.fn()}));
-vi.mock('@/lib/graceRateLimitServer',()=>({enforceGraceRateLimit:vi.fn().mockResolvedValue(null)}));
-vi.mock('@/lib/portal/wholesaleCheckout',()=>({resolveWholesaleCheckoutUrl:vi.fn().mockResolvedValue(null)}));
-vi.mock('@/lib/shopify',()=>({normalizeShopifyVariantId:(id:string|null)=>id?.split('/').pop()??null,resolveCheckoutVariantsByIds:mocks.ids,resolveVariantsBySkus:mocks.skus,resolveAnonymousCheckoutUrl:mocks.checkout}));
-import {POST} from '../src/app/api/shopify/resolve-variants/route';
-const clear='GB-DVA-CLR-46ML-DRP-SLV',frosted='GB-DVA-FRS-46ML-DRP-SLV';
-async function request(items:unknown[]){return POST(new NextRequest('http://localhost/api/shopify/resolve-variants',{method:'POST',body:JSON.stringify({items}),headers:{'content-type':'application/json'}}));}
-describe('checkout SKU identity',()=>{
- beforeEach(()=>{vi.clearAllMocks();vi.stubEnv('SHOPIFY_ADMIN_TOKEN','test-only');mocks.skus.mockResolvedValue([]);mocks.checkout.mockImplementation(async(items)=>({checkoutUrl:'/cart/'+items.map((i:{variantId:string;quantity:number})=>`${i.variantId}:${i.quantity}`).join(','),checkoutMode:'anonymous'}));});
- it('re-resolves a saved clear-silver ID that now identifies frosted silver',async()=>{
-  mocks.ids.mockResolvedValue([{variantId:'old',sku:frosted,available:true,price:'25.00'}]);
-  mocks.skus.mockResolvedValue([{sku:clear,variantId:'new-clear',available:true,price:'25.00'}]);
-  const response=await request([{sku:clear,shopifyVariantId:'old',quantity:12},{sku:frosted,shopifyVariantId:'old',quantity:1}]);
-  expect(response.status).toBe(200);expect(mocks.skus).toHaveBeenCalledWith([clear]);
-  expect(mocks.checkout).toHaveBeenCalledWith([{variantId:'old',quantity:1,sku:frosted},{variantId:'new-clear',quantity:12,sku:clear}]);
- });
- it('enforces the cart minimum using the corrected SKU price',async()=>{
-  mocks.ids.mockResolvedValue([{variantId:'old',sku:frosted,available:true,price:'100.00'}]);
-  mocks.skus.mockResolvedValue([{sku:clear,variantId:'new-clear',available:true,price:'20.00'}]);
-  const response=await request([{sku:clear,shopifyVariantId:'old',quantity:1}]);
-  expect(response.status).toBe(422);expect(mocks.checkout).not.toHaveBeenCalled();
-  expect(await response.json()).toMatchObject({code:'ORDER_MINIMUM',subtotal:20,remaining:30});
- });
- it('does not send an unrelated available variant to checkout when the requested SKU cannot resolve',async()=>{
-  mocks.ids.mockResolvedValue([{variantId:'old',sku:frosted,available:true,price:'25.00'}]);
-  const response=await request([{sku:clear,shopifyVariantId:'old',quantity:1}]);
-  expect(response.status).toBe(409);expect(mocks.checkout).not.toHaveBeenCalled();expect((await response.json()).unmatchedSkus).toEqual([clear]);
- });
- it('retains a correct direct mapping without a SKU lookup',async()=>{
-  mocks.ids.mockResolvedValue([{variantId:'right',sku:clear,available:true,price:'25.00'}]);
-  const response=await request([{sku:clear,shopifyVariantId:'right',quantity:2}]);
-  expect(response.status).toBe(200);expect(mocks.skus).not.toHaveBeenCalled();expect(mocks.checkout).toHaveBeenCalledWith([{variantId:'right',quantity:2,sku:clear}]);
- });
- it('keeps a correctly identified unavailable bottle blocked',async()=>{
-  mocks.ids.mockResolvedValue([{variantId:'right',sku:clear,available:false}]);
-  const response=await request([{sku:clear,shopifyVariantId:'right',quantity:1}]);
-  expect(response.status).toBe(409);expect(mocks.skus).not.toHaveBeenCalled();expect((await response.json()).unavailableSkus).toEqual([clear]);
- });
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+import { POST } from "../src/app/api/shopify/resolve-variants/route";
+import { reviewLines } from "../src/lib/checkout/review";
+const m = vi.hoisted(() => ({
+    shop: vi.fn(),
+    catalog: vi.fn(),
+    cart: vi.fn(),
+    draft: vi.fn(),
+    viewer: vi.fn(),
+    mutation: vi.fn(),
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/graceRateLimitServer", () => ({ enforceGraceRateLimit: async () => null }));
+vi.mock("@/lib/portal/server", () => ({ getPortalViewer: m.viewer }));
+vi.mock("@/lib/portal/convexClient", () => ({
+    getPortalConvex: () => ({ query: m.catalog, mutation: m.mutation }),
+    getPortalConvexWriteToken: () => "test",
+}));
+vi.mock("@/lib/shopify", () => ({
+    resolveCheckoutVariantsByIds: m.shop,
+    createStorefrontCartCheckout: m.cart,
+    getShopifyDomain: () => "test.myshopify.com",
+}));
+vi.mock("@/lib/portal/wholesaleCheckout", () => ({ resolveWholesaleCheckoutUrl: m.draft }));
+const line = { sku: "A", quantity: 2, shopifyVariantId: "123" };
+const state = { variantId: "123", sku: "A", available: true, maxOrderableQuantity: 5, price: "25" };
+const product = { graceSku: "A", websiteSku: "AA", webPrice1pc: 25, shopifySellable: true };
+const body = { items: [line], revision: "abc" };
+function post(data: unknown) {
+    return POST(
+        new NextRequest("https://app.test/api/shopify/resolve-variants", {
+            method: "POST",
+            headers: { cookie: "bb-checkout-session=guest" },
+            body: JSON.stringify(data),
+        }),
+    );
+}
+async function commit(b = body) {
+    const review = await (await post(b)).json();
+    return post({ ...b, token: review.token, expires: review.expires, selected: ["123"] });
+}
+beforeEach(() => {
+    vi.resetAllMocks();
+    m.viewer.mockResolvedValue({});
+    m.catalog.mockResolvedValue([product]);
+    m.shop.mockResolvedValue([state]);
+    m.cart.mockResolvedValue({
+        cartId: "gid://shopify/Cart/test?key=s",
+        checkoutUrl: "https://test.myshopify.com/checkout",
+    });
+    m.mutation.mockResolvedValue({ created: true });
+});
+describe("review before checkout", () => {
+    it("passes $50 and binds the cart reference", async () => {
+        expect((await commit()).status).toBe(200);
+        expect(m.mutation.mock.calls[1][1].reference).toBe("test");
+    });
+    it("rejects a subtotal under $50 before handoff", async () => {
+        expect((await commit({ ...body, items: [{ ...line, quantity: 1 }] })).status).toBe(422);
+        expect(m.cart).not.toHaveBeenCalled();
+    });
+    it.each(["52799869845796", "54056451735844"])(
+        "refuses fixture or retired ID %s even with matching SKU",
+        async (id) => {
+            m.shop.mockResolvedValue([{ ...state, variantId: id }]);
+            expect((await reviewLines([{ ...line, shopifyVariantId: id }], false))[0].reason).toBeTruthy();
+        },
+    );
+    it("does not re-resolve a cross-color identity", async () => {
+        m.shop.mockResolvedValue([{ ...state, sku: "B" }]);
+        expect((await commit()).status).toBe(422);
+        expect(m.cart).not.toHaveBeenCalled();
+    });
+    it("requires current catalog membership", async () => {
+        m.catalog.mockResolvedValue([null]);
+        expect((await commit()).status).toBe(422);
+    });
+    it("never clamps or drops unavailable quantities", async () => {
+        m.shop.mockResolvedValue([{ ...state, maxOrderableQuantity: 1 }]);
+        expect((await commit()).status).toBe(422);
+        expect(m.cart).not.toHaveBeenCalled();
+    });
+    it("rejects altered terms", async () => {
+        m.shop.mockResolvedValueOnce([state]).mockResolvedValue([{ ...state, available: false }]);
+        expect((await commit()).status).toBe(409);
+    });
+    it("prevents repeat creation while pending", async () => {
+        m.mutation.mockResolvedValue({ created: false });
+        expect((await commit()).status).toBe(202);
+        expect(m.cart).not.toHaveBeenCalled();
+    });
+    it("keeps wholesale errors out of retail", async () => {
+        m.viewer.mockResolvedValue({ clerkOrgId: "org", clerkUserId: "user" });
+        m.draft.mockRejectedValue(Error("offline"));
+        expect((await commit()).status).toBe(503);
+        expect(m.draft).toHaveBeenCalled();
+        expect(m.cart).not.toHaveBeenCalled();
+    });
+    it("rejects old clients without approval", async () => {
+        expect((await post({ items: [line] })).status).toBe(422);
+    });
+});
+
+it("only submits the explicitly selected available subset", async () => {
+    const mixed = { revision: "subset", items: [line, { sku: "B", quantity: 10, shopifyVariantId: "222" }] };
+    m.catalog.mockResolvedValue([product, null]);
+    const { token, expires } = await (await post(mixed)).json();
+    expect((await post({ ...mixed, token, expires, selected: ["123", "222"] })).status).toBe(422);
+    expect(m.cart).not.toHaveBeenCalled();
+    expect((await post({ ...mixed, token, expires, selected: ["123"] })).status).toBe(200);
+    expect(m.cart.mock.calls[0][0]).toHaveLength(1);
+});
+it("requires linked parts and never accepts a forged review token", async () => {
+    const linked = { ...body, items: [{ ...line, pairedSkus: ["PUMP"] }] };
+    expect((await commit(linked)).status).toBe(422);
+    expect((await post({ ...body, token: "fake", expires: Date.now() + 20000, selected: ["123"] })).status).toBe(409);
+    expect(m.cart).not.toHaveBeenCalled();
+});
+it("blocks mismatched parent, nonpositive price and unknown stock", async () => {
+    m.catalog.mockResolvedValue([{ ...product, parent: "gid://shopify/Product/99" }]);
+    expect((await commit()).status).toBe(422);
+    m.catalog.mockResolvedValue([product]);
+    for (const data of [{ price: "0.00" }, { maxOrderableQuantity: undefined }, { available: false }]) {
+        m.shop.mockResolvedValue([{ ...state, ...data }]);
+        expect((await commit()).status).toBe(422);
+    }
+    expect(m.cart).not.toHaveBeenCalled();
 });
