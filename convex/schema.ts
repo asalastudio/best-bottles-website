@@ -39,6 +39,19 @@ const portalAddress = v.object({
 });
 
 export default defineSchema({
+    checkoutAttempts: defineTable({
+        key: v.string(),
+        owner: v.string(),
+        fingerprint: v.string(),
+        lines: v.array(v.object({ variantId: v.string(), quantity: v.number(), cents: v.number() })),
+        reference: v.optional(v.string()),
+        url: v.optional(v.string()),
+        order: v.optional(v.string()),
+        name: v.optional(v.string()),
+    })
+        .index("by_key", ["key"])
+        .index("by_reference", ["reference"])
+        .index("by_order", ["order"]),
     // Stakeholder decisions only; these tables never change product/component associations.
     componentReconciliationReviews: defineTable({
         caseId: v.string(), evidenceSha: v.string(), revision: v.number(), decision: v.string(),

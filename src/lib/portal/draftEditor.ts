@@ -1,4 +1,6 @@
 import "server-only";
+import {claim,record,sign} from "../checkout/attempt";
+import {reviewLines,validLines} from "../checkout/review";
 
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -169,21 +171,37 @@ export async function submitDraftForViewer(draftId: string): Promise<SubmitDraft
     });
 
     try {
-        const shopifyDraft = await createWholesaleDraftOrder({
-            customerId: identity.shopifyCustomerId,
-            lines: draft.lineItems.map((line) => ({
-                variantId: line.shopifyVariantId as string,
-                quantity: line.quantity,
-                unitPrice: line.unitPrice,
-            })),
-            accountNumber: account?.accountNumber,
-            companyName: account?.companyName,
-            shippingAddress: toShopifyMailingAddress(addresses.shippingAddress),
-            billingAddress: addresses.billingAddress
-                ? toShopifyMailingAddress(addresses.billingAddress)
-                : undefined,
-        });
+        if(!account)return {ok:false,error:"Verify your wholesale account before submitting."};
+        const request = draft.lineItems;
+        if (!validLines(request)) return { ok: false, error: "Refresh your saved lines before submitting." };
+        const lines = await reviewLines(request, true);
+        if (lines.some((l, i) => l.reason || l.cents !== Math.round(Number(request[i].unitPrice) * 100)))
+            return { ok: false, error: "Prices or availability changed. Review and save your lines again." };
+        const owner = sign(viewer.clerkOrgId),
+            key = sign(["pad", owner, draftId]);
+        const previous = await claim(key, owner, lines);
+        if (!previous.created && (!previous.reference || !previous.name))
+            return { ok: false, error: "Submission pending verification. Please contact the team." };
+        const shopifyDraft = !previous.created
+            ? { draftOrderId: previous.reference!, name: previous.name! }
+            : await createWholesaleDraftOrder({
+                  attempt: key,
+                  customerId: identity.shopifyCustomerId,
+                  lines: draft.lineItems.map((line) => ({
+                      variantId: line.shopifyVariantId as string,
+                      quantity: line.quantity,
+                      unitPrice: line.unitPrice,
+                  })),
+                  accountNumber: account?.accountNumber,
+                  companyName: account?.companyName,
+                  shippingAddress: toShopifyMailingAddress(addresses.shippingAddress),
+                  billingAddress: addresses.billingAddress
+                      ? toShopifyMailingAddress(addresses.billingAddress)
+                      : undefined,
+              });
 
+        if ("invoiceUrl" in shopifyDraft)
+            await record(key, shopifyDraft.draftOrderId, String(shopifyDraft.invoiceUrl), shopifyDraft.name);
         await getPortalConvex().mutation(api.portal.markDraftSubmitted, {
             writeToken: getPortalConvexWriteToken(),
             clerkOrgId: viewer.clerkOrgId,

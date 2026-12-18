@@ -1,3 +1,4 @@
+import {blockedVariant} from "../../convex/lib/checkoutPolicy";
 /**
  * Wholesale checkout via Shopify draft orders.
  *
@@ -50,6 +51,7 @@ function isScopeDenial(err: unknown): boolean {
 }
 
 export interface CreateDraftOrderInput {
+    attempt?:string;
     /** Numeric Shopify customer ID from the identity bridge. */
     customerId: string;
     lines: DraftOrderLine[];
@@ -80,6 +82,16 @@ export async function createWholesaleDraftOrder(
 ): Promise<WholesaleDraftOrder> {
     if (input.lines.length === 0) throw new Error("draft_order_requires_line_items");
 
+    if (
+        input.lines.some(
+            (l) =>
+                blockedVariant(l.variantId) ||
+                !Number.isSafeInteger(l.quantity) ||
+                l.quantity <= 0 ||
+                (l.unitPrice != null && !(l.unitPrice > 0)),
+        )
+    )
+        throw Error("Invalid draft line");
     const tags = ["best-bottles-portal"];
     if (input.accountNumber) tags.push(`account:${input.accountNumber}`);
 
@@ -102,6 +114,7 @@ export async function createWholesaleDraftOrder(
                 id: string;
                 name: string;
                 invoiceUrl: string | null;
+                lineItems:{nodes:{quantity:number; variant:{id:string}|null; originalUnitPriceSet:{shopMoney:{amount:string;currencyCode:string}}}[]};
                 totalPriceSet: { shopMoney: { amount: string; currencyCode: string } } | null;
                 totalTaxSet: { shopMoney: { amount: string } } | null;
             } | null;
@@ -117,6 +130,7 @@ export async function createWholesaleDraftOrder(
                         id
                         name
                         invoiceUrl
+                        lineItems(first:100){nodes{quantity variant{id} originalUnitPriceSet{shopMoney{amount currencyCode}}}}
                         totalPriceSet { shopMoney { amount currencyCode } }
                         totalTaxSet { shopMoney { amount } }
                     }
@@ -129,6 +143,7 @@ export async function createWholesaleDraftOrder(
                         customerId: `gid://shopify/Customer/${input.customerId}`,
                     },
                     lineItems,
+                    ...(input.attempt?{customAttributes:[{key:"bb_attempt",value:input.attempt}]}:{}),
                     tags,
                     note: input.companyName
                         ? `Best Bottles wholesale portal — ${input.companyName}`
@@ -160,6 +175,21 @@ export async function createWholesaleDraftOrder(
         );
     }
     if (!draftOrder) throw new Error("Shopify draftOrderCreate returned no draft order.");
+    if (
+        input.attempt &&
+        (draftOrder.lineItems.nodes.length !== input.lines.length ||
+            !input.lines.every((item) =>
+                draftOrder.lineItems.nodes.some(
+                    (l) =>
+                        l.variant?.id === "gid://shopify/ProductVariant/" + item.variantId &&
+                        l.quantity === item.quantity &&
+                        l.originalUnitPriceSet.shopMoney.currencyCode === "USD" &&
+                        Math.round(Number(l.originalUnitPriceSet.shopMoney.amount) * 100) ===
+                            Math.round(Number(item.unitPrice) * 100),
+                ),
+            ))
+    )
+        throw Error("Draft contents changed");
     if (!draftOrder.invoiceUrl) {
         // Without this the buyer has nothing to pay against; treat it as a
         // failure so the caller can fall back rather than redirect nowhere.
