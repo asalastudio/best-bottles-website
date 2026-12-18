@@ -82,6 +82,30 @@ const VARIANTS: ProductVariant[] = [
 ];
 
 describe("picks", () => {
+    it.each([
+        ["GBSlm30RdcrMtSl", "GBSlm30RdcrMtSlTall", "Matte Silver", "Matte Silver Tall"],
+        ["GBBstn1ozBlkDrpShnGlTrim", "GBBstn1ozWhtDrpShnGlTrim", "Shiny Gold Trim", "White Shiny Gold Trim"],
+        ["GBBstnAmb1ozBlkDropper", "GBBstnAmb1ozBlkDrpShnGl", "Black", "Black Shiny Gold Trim"],
+        ["GBDiva46AnSpLvn", "GBDiva46AnSpLvnRng", "Lavender", "Lavender with Jeweled Ring"],
+        ["GBElgFrst15SpryBlkMatt", "GBElgFrst15SpryBlkSh", "Black", "Shiny Black"],
+        ["ExampleA", "ExampleB", "Black", "Black (ExampleB)"],
+    ])("round-trips the exact SKU when %s and %s share a finish", (first, second, capColor, label) => {
+        const rows = [second, first].map(websiteSku => variant({
+            websiteSku, graceSku: `internal-${websiteSku}`, capColor, applicator: "Dropper", capStyle: "Tall",
+        }));
+        const options = capOptions(rows, null);
+        expect(options.map(option => option.name)).toContain(label);
+        expect(new Set(options.map(option => option.id)).size).toBe(2);
+        expect(resolveVariant(rows, { roller: null, cap: slugifyPick(capColor) })?.websiteSku).toBe(first);
+        for (const row of rows) {
+            for (const sku of [row.websiteSku, row.graceSku]) {
+                const picks = derivePicks(rows, GROUP, { sku });
+                const params = Object.fromEntries(new URLSearchParams(pickQuery(picks, [])));
+                expect(resolveVariant(rows, derivePicks(rows, GROUP, params))?.websiteSku).toBe(row.websiteSku);
+            }
+        }
+    });
+
     it("keeps Boston dropper bulb and trim combinations as distinct exact SKU selections", () => {
         const rows = [
             variant({ family: "Boston Round", applicator: "Dropper", color: "Amber", capColor: "White", websiteSku: "GBBstnAmb15mlWhtDropper", graceSku: "white" }),

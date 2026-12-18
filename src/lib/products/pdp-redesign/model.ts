@@ -99,7 +99,43 @@ function capQualifier(variant: ProductVariant): string | null {
     return null;
 }
 
-/** The pills a group offers for one applicator: unique finishes, qualified by cap style only when two finishes collide. */
+// Some imports store the same color and style for distinct physical parts.
+function distinctFinish(variant: ProductVariant, finish: string): string {
+    const sku = variant.websiteSku ?? "";
+    if (/Rdcr.+Tall$/i.test(sku)) return `${finish} Tall`;
+    if (/AnSp.+Rng$/i.test(sku)) return `${finish} with Jeweled Ring`;
+    if (sku === "GBElgFrst15SpryBlkMatt") return "Matte Black";
+    if (sku === "GBElgFrst15SpryBlkSh") return "Shiny Black";
+    const bulb = /^GBBstn.*(Blk|Wht)DrpShnGl(?:Trim)?$/i.exec(sku);
+    if (bulb) return `${bulb[1].toLowerCase() === "blk" ? "Black" : "White"} Shiny Gold Trim`;
+    return finish;
+}
+
+/** Keep existing links on the first SKU, but give every other SKU its own selectable option. */
+function splitSharedOptions(options: CapOption[]): CapOption[] {
+    const reserved = new Set(options.map(option => option.id));
+    const used = new Set<string>();
+    return options.flatMap(option => option.variants.map(variant => {
+        const first = !used.has(option.id);
+        let name = option.name;
+        let id = option.id;
+        if (option.variants.length > 1 || !first) {
+            name = distinctFinish(variant, option.name);
+            if (!first) {
+                id = slugifyPick(name);
+                if (!id || reserved.has(id) || used.has(id)) {
+                    name += ` (${variant.websiteSku || variant.graceSku || variant._id})`;
+                    id = slugifyPick(name);
+                    while (reserved.has(id) || used.has(id)) id += "-alt";
+                }
+            }
+        }
+        used.add(id);
+        return { ...option, id, name, variants: [variant] };
+    }));
+}
+
+/** The pills a group offers for one applicator. */
 export function capOptions(variants: readonly ProductVariant[], roller: RollerId | null): CapOption[] {
     const pool = roller ? variants.filter((v) => rollerIdFor(v.applicator) === roller) : [...variants];
     const sorted = [...pool].sort((a, b) => (a.websiteSku ?? "").localeCompare(b.websiteSku ?? ""));
@@ -124,7 +160,7 @@ export function capOptions(variants: readonly ProductVariant[], roller: RollerId
             options.push({ id: slugifyPick(finish), name: finish, swatchName: finish, variants: group });
         }
     }
-    return options;
+    return splitSharedOptions(options);
 }
 
 export function capOptionFor(variant: ProductVariant | null | undefined, options: readonly CapOption[]): CapOption | null {
