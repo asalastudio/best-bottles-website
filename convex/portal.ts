@@ -1143,10 +1143,23 @@ export const claimCheckout = mutation({
                 confirmed: !!existing.order,
             };
         }
-        await ctx.db.insert("checkoutAttempts", input);
-        return { created: true };
+        const claimId = await ctx.db.insert("checkoutAttempts", input);
+        return { created: true, claimId };
     },
 });
+// Only the caller that failed before returning a retail checkout URL can
+// release its own claim. A delayed retry must never erase a newer attempt.
+export const releaseUnissuedCart = mutation({
+    args: { writeToken: v.string(), claimId: v.id("checkoutAttempts"), owner: v.string() },
+    handler: async (ctx, { writeToken, claimId, owner }) => {
+        verifyWriteToken(writeToken);
+        const row = await ctx.db.get(claimId);
+        if (!row || row.owner !== owner || row.reference || row.url || row.order) return false;
+        await ctx.db.delete(claimId);
+        return true;
+    },
+});
+
 export const recordCheckout = mutation({
     args: {
         writeToken: v.string(),

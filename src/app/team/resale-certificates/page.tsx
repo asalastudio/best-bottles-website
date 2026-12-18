@@ -193,7 +193,7 @@ export default async function CertificateReviewQueue({ searchParams }: { searchP
                                                                 rel="noopener noreferrer"
                                                                 className="text-muted-gold underline underline-offset-2 hover:text-gold-dim"
                                                             >
-                                                                {link.label} ↗
+                                                                {link.label}
                                                             </a>
                                                         </span>
                                                     ))}
@@ -212,7 +212,7 @@ export default async function CertificateReviewQueue({ searchParams }: { searchP
                                         {cert.documentUrl ? (
                                             <Link href={cert.documentUrl} target="_blank" rel="noopener noreferrer"
                                                 className="font-sans text-[13px] text-muted-gold underline underline-offset-2 hover:text-gold-dim">
-                                                View document ↗
+                                                View document
                                             </Link>
                                         ) : (
                                             <span className="font-sans text-[13px] text-amber-700">No document attached</span>

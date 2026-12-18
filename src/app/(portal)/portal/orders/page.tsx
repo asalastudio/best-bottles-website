@@ -109,7 +109,7 @@ export default async function PortalOrders() {
                                         rel="noopener noreferrer"
                                         className="font-sans text-[13px] text-neutral-900 underline underline-offset-2"
                                     >
-                                        {order.shipments[0].carrier ?? "Track"} ↗
+                                        {order.shipments[0].carrier ?? "Track"}
                                     </a>
                                 ) : order.trackingNumber ? (
                                     <p className="font-mono text-[11.5px] text-neutral-500 truncate" title={order.trackingNumber}>

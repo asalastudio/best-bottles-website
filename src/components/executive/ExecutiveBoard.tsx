@@ -155,7 +155,7 @@ export function ExecutiveBoard({
                     eyebrow="Commerce"
                     title="What has sold through Shopify"
                     aside={
-                        <SourceLink href={shopifyAdminUrl}>Open Shopify ↗</SourceLink>
+                        <SourceLink href={shopifyAdminUrl}>Open Shopify</SourceLink>
                     }
                 >
                     <div className="grid gap-x-10 gap-y-8 sm:grid-cols-3">
@@ -274,9 +274,9 @@ export function ExecutiveBoard({
                     aside={
                         <div className="flex flex-wrap gap-2">
                             <SourceLink href={platformHealth.sentryIssuesUrl ?? "https://sentry.io/"}>
-                                Open Sentry ↗
+                                Open Sentry
                             </SourceLink>
-                            <SourceLink href="https://us.posthog.com/">Open PostHog ↗</SourceLink>
+                            <SourceLink href="https://us.posthog.com/">Open PostHog</SourceLink>
                         </div>
                     }
                 >

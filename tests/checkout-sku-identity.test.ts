@@ -127,3 +127,11 @@ it("blocks mismatched parent, nonpositive price and unknown stock", async () => 
     }
     expect(m.cart).not.toHaveBeenCalled();
 });
+
+it("permits an unchanged retail retry after Shopify refused to issue a URL", async () => {
+    m.mutation.mockResolvedValueOnce({ created: true, claimId: "first" });
+    m.cart.mockResolvedValueOnce(null);
+    expect((await commit()).status).toBe(422);
+    expect(m.mutation.mock.calls[1][1]).toMatchObject({ claimId: "first" });
+    expect((await commit()).status).toBe(200);
+});

@@ -1,5 +1,5 @@
 import { api } from "../../../convex/_generated/api";
-import { adminGraphQL } from "../shopify";
+import { adminGraphQL, getShopifyDomain } from "../shopify";
 import { getPortalConvex, getPortalConvexWriteToken } from "../portal/convexClient";
 
 type PaidOrder = {
@@ -12,9 +12,31 @@ type PaidOrder = {
     note_attributes?: { name: string; value: string }[];
     line_items: { variant_id: number; quantity: number; price: string }[];
 };
-export async function receivePaidOrder(order: PaidOrder) {
-    if (order.test || order.cancelled_at || order.financial_status !== "paid" || !order.id || !order.line_items?.length)
+// A signed Shopify test payment can exercise receipt recovery only in a local
+// sandbox. Never accept test orders in a deployed storefront.
+async function allowTestReceipt(source: string | null) {
+    const sandbox = process.env.SHOPIFY_PAYMENT_TEST_STORE;
+    if (
+        process.env.NODE_ENV !== "development" ||
+        process.env.VERCEL ||
+        !sandbox ||
+        source !== sandbox ||
+        getShopifyDomain() !== sandbox ||
+        !/^[a-z0-9-]+\.myshopify\.com$/.test(sandbox) ||
+        process.env.NEXT_PUBLIC_CONVEX_URL !== "https://helpful-elephant-638.convex.cloud"
+    ) return false;
+
+    const { shop } = await adminGraphQL<{ shop: { myshopifyDomain: string; plan: { partnerDevelopment: boolean } } }>(
+        "query CheckoutSandbox { shop { myshopifyDomain plan { partnerDevelopment } } }",
+        {},
+    );
+    return shop.myshopifyDomain === sandbox && shop.plan.partnerDevelopment === true;
+}
+
+export async function receivePaidOrder(order: PaidOrder, source: string | null = null) {
+    if (order.cancelled_at || order.financial_status !== "paid" || !order.id || !order.line_items?.length)
         return;
+    if (order.test && !(await allowTestReceipt(source))) return;
     const client = getPortalConvex(),
         writeToken = getPortalConvexWriteToken();
     let reference = order.cart_token;

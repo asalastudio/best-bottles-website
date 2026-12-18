@@ -123,10 +123,6 @@ export default function TeamHubRail({
                                                 style={{ background: "var(--color-muted-gold)" }}
                                             />
                                         )}
-                                        {/* No ↗ glyph. Nine of them down a short
-                                            rail read as decoration, and the arrow
-                                            repeated the information already in the
-                                            grouping. Screen readers still get it. */}
                                         <span className="min-w-0 flex-1">
                                             {tool.name}
                                             {tool.external && <span className="sr-only"> (opens in a new tab)</span>}

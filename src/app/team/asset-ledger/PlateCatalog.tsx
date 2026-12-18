@@ -40,7 +40,7 @@ export default function PlateCatalog({plan,generatedAt,deployment,initialFamily=
     const approvedFinal=finalPrepared.filter(r=>r.stage==='release');
     const allImagesApproved=!!selected&&selected.complete+selected.release===selected.total;
     return <main className={s.page}>
-        <div className={s.topline}><a href="/team">← Team hub</a><a href={view('all-assets')}>All asset history ↗</a></div>
+        <div className={s.topline}><a href="/team">← Team hub</a><a href={view('all-assets')}>All asset history</a></div>
         <header className={s.header}>
             <div><p className={s.eyebrow}>Asset ledger · plates first</p><h1>One family at a time.</h1><p className={s.intro}>Keep the good plates. Prepare the gaps. Approve one family sheet.</p></div>
             <div className={s.snapshot}><strong>Local workbench</strong><span>Updated {new Date(generatedAt).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} Pacific</span><span>Catalog: {deployment??'unavailable'}</span></div>

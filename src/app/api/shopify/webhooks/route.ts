@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
             case "orders/updated":
             case "orders/cancelled":
             case "orders/fulfilled": {
-                if(topic !== "orders/cancelled") await receivePaidOrder(body);
+                if (topic !== "orders/cancelled") await receivePaidOrder(body, shopDomain);
                 const result = await convex.mutation(api.portal.upsertOrderFromShopify, { writeToken: convexWriteToken, ...orderSyncArgs(body as WebhookOrder) });
                 console.log(
                     `[Shopify Webhook] ${topic}: order ${(body as WebhookOrder).name} →`,

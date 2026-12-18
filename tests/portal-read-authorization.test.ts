@@ -114,3 +114,25 @@ it("allows only one creation and consumes only an exact order once",async()=>{
  expect(await t.query(api.portal.checkoutReceipt,{...scope,owner:"other"})).toBeNull();
  expect((await claim()).confirmed).toBe(true);
 });
+
+it("releases only the original unissued retail cart claim", async () => {
+    const t = convexTest(schema, modules);
+    const scope = { writeToken: TOKEN, owner: "guest", key: "retry" };
+    const claim = () => t.mutation(api.portal.claimCheckout, {
+        ...scope, lines: [{ variantId: "123", quantity: 40, cents: 147 }], fingerprint: "same",
+    });
+    const first = await claim();
+    if (!first.claimId) throw Error("missing claim");
+    const release = (claimId: typeof first.claimId, owner = "guest") =>
+        t.mutation(api.portal.releaseUnissuedCart, { writeToken: TOKEN, claimId: claimId!, owner });
+    expect(await release(first.claimId, "other")).toBe(false);
+    expect(await release(first.claimId)).toBe(true);
+    const retry = await claim();
+    expect(retry.created).toBe(true);
+    expect(await release(first.claimId)).toBe(false);
+    await t.mutation(api.portal.recordCheckout, {
+        writeToken: TOKEN, key: scope.key, reference: "cart", url: "https://shop.example/checkout",
+    });
+    expect(await release(retry.claimId)).toBe(false);
+    expect((await claim()).created).toBe(false);
+});

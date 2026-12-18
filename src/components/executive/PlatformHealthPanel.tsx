@@ -130,7 +130,7 @@ export function PlatformHealthPanel({ snapshot }: { snapshot: PlatformHealthSnap
                             rel="noopener noreferrer"
                             className="border border-champagne px-2 py-1 text-slate hover:border-amber-300/70 hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                         >
-                            Open Sentry ↗
+                            Open Sentry
                         </a>
                     ) : null}
                 </div>
@@ -221,7 +221,7 @@ export function PlatformHealthPanel({ snapshot }: { snapshot: PlatformHealthSnap
                                                         rel="noopener noreferrer"
                                                         className="ml-auto border border-champagne px-2 py-1 text-obsidian hover:border-amber-300/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                                                     >
-                                                        Open in Sentry ↗
+                                                        Open in Sentry
                                                     </a>
                                                 ) : null}
                                             </div>

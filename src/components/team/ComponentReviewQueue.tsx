@@ -15,7 +15,7 @@ function Evidence({ label, url, text }: { label: string; url: string | null; tex
     return <div className="rounded border border-champagne bg-white p-4">
         <h3 className="text-sm font-semibold">{label}</h3>
         <p className="mt-2 text-sm leading-6 text-slate">{text || "No source description captured. This needs clarification."}</p>
-        {url && <a href={url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm text-muted-gold underline">Open exact source page ↗</a>}
+        {url && <a href={url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm text-muted-gold underline">Open exact source page</a>}
     </div>;
 }
 
@@ -87,7 +87,7 @@ function ReviewForm({ row, connected, onSave, saving }: { row: QueueRow; connect
                     <p>{labels[item.decision]} · {item.actorEmail || item.actorId} · {new Date(item.updatedAt).toLocaleString()}</p>
                     <p className="mt-1 text-slate">{item.notes}</p>
                     {item.correctComponentSku && <p>Proposed SKU: {item.correctComponentSku}</p>}
-                    {item.sourceUrl && <a className="underline" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">Review evidence ↗</a>}
+                    {item.sourceUrl && <a className="underline" href={item.sourceUrl} target="_blank" rel="noopener noreferrer">Review evidence</a>}
                     {item.evidenceSha !== row.evidenceSha && <p className="text-xs text-slate">Review of an earlier audit; current evidence needs a new decision.</p>}
                 </li>)}</ul>}
             </div>

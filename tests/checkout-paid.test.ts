@@ -3,7 +3,7 @@ import { receivePaidOrder } from "../src/lib/checkout/orderReceipt";
 import { replacements, blockedVariant } from "../convex/lib/checkoutPolicy";
 const m = vi.hoisted(() => ({ mutation: vi.fn(), query: vi.fn(), admin: vi.fn() }));
 vi.mock("@/lib/portal/convexClient", () => ({ getPortalConvex: () => m, getPortalConvexWriteToken: () => "test" }));
-vi.mock("@/lib/shopify", () => ({ adminGraphQL: m.admin }));
+vi.mock("@/lib/shopify", () => ({ adminGraphQL: m.admin, getShopifyDomain: () => "qa.myshopify.com" }));
 const paid = {
     id: 42,
     cart_token: "cart",
@@ -46,5 +46,32 @@ it("blocks all retired IDs without blocking any current choice", () => {
     for (const [id, choices] of replacements) {
         expect(blockedVariant(id)).toBe(true);
         expect(choices.some(blockedVariant)).toBe(false);
+    }
+});
+
+it("accepts paid test receipts only from the local sandbox with a verified development plan", async () => {
+    const domain = "qa.myshopify.com";
+    const order = { ...paid, test: true };
+    m.mutation.mockClear();
+    m.admin.mockReset();
+    try {
+        vi.stubEnv("NODE_ENV", "development");
+        vi.stubEnv("VERCEL", undefined);
+        vi.stubEnv("SHOPIFY_PAYMENT_TEST_STORE", domain);
+        vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://other.convex.cloud");
+        await receivePaidOrder(order, domain);
+        vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://helpful-elephant-638.convex.cloud");
+        await receivePaidOrder(order, "other.myshopify.com");
+        vi.stubEnv("NODE_ENV", "production");
+        await receivePaidOrder(order, domain);
+        expect(m.admin).not.toHaveBeenCalled();
+        vi.stubEnv("NODE_ENV", "development");
+        for (const partnerDevelopment of [false, true]) {
+            m.admin.mockResolvedValueOnce({ shop: { myshopifyDomain: domain, plan: { partnerDevelopment } } });
+            await receivePaidOrder(order, domain);
+            expect(m.mutation).toHaveBeenCalledTimes(partnerDevelopment ? 1 : 0);
+        }
+    } finally {
+        vi.unstubAllEnvs();
     }
 });

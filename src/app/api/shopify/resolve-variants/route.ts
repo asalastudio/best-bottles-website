@@ -84,6 +84,14 @@ export async function POST(req: NextRequest) {
         const lines = selected.map((x) => ({ ...x, unitPrice: x.cents / 100 }));
         const draft = wholesale ? await resolveWholesaleCheckoutUrl(lines, attempt) : null;
         const cart = wholesale ? null : await createStorefrontCartCheckout(lines);
+        if (!wholesale && !cart && "claimId" in existing && existing.claimId) {
+            await getPortalConvex().mutation(api.portal.releaseUnissuedCart, {
+                writeToken: getPortalConvexWriteToken(),
+                claimId: existing.claimId,
+                owner,
+            });
+            return fail("Shopify could not open checkout. Your cart is saved. Please try again.", 422);
+        }
         const url = draft?.checkoutUrl || cart?.checkoutUrl;
         const ref = draft?.draftOrderId || cart?.cartId.split("?")[0].split("/").pop();
         if (!url || !ref) return fail("Shopify could not verify checkout. Your cart is saved.", 503);

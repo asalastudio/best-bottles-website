@@ -97,7 +97,7 @@ export function PlatformStatusCard({ snapshot }: { snapshot: PlatformHealthSnaps
                             {snapshot.sentryIssuesUrl ? (
                                 <Button asChild variant="outline" className="rounded-md border-champagne bg-bone text-obsidian hover:border-muted-gold hover:text-muted-gold">
                                     <a href={snapshot.sentryIssuesUrl} target="_blank" rel="noopener noreferrer">
-                                        Open Sentry ↗
+                                        Open Sentry
                                     </a>
                                 </Button>
                             ) : null}
